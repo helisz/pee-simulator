@@ -18,7 +18,7 @@ export interface UrineParticle {
   maxAge: number;
   radius: number;
   isMainStream: boolean;
-  isStraight?: boolean;
+  gravityScale?: number;
 }
 
 export interface SplashParticle {
@@ -98,7 +98,7 @@ export class ParticlePool {
         p.maxAge = init.maxAge ?? 4.5;
         p.radius = init.radius ?? 4;
         p.isMainStream = init.isMainStream ?? true;
-        p.isStraight = init.isStraight ?? false;
+        p.gravityScale = init.gravityScale ?? 1;
         this.cursor = (idx + 1) % this.pool.length;
         return p;
       }
@@ -272,11 +272,10 @@ export function stepPhysics(
     p.prevY = p.y;
     p.prevZ = p.z;
 
-    // External forces: skip gravity & wind for the initial 5% straight-line jet
-    if (!p.isStraight) {
-      p.vy -= gravity * dt;
-      p.vz += windZ * 0.35 * dt;
-    }
+    // External forces: scale gravity & wind smoothly (0 = straight jet, 1 = full parabola)
+    const gScale = p.gravityScale ?? 1;
+    p.vy -= gravity * gScale * dt;
+    p.vz += windZ * 0.35 * gScale * dt;
 
     p.x += p.vx * dt;
     p.y += p.vy * dt;

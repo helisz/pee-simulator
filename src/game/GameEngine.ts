@@ -754,7 +754,18 @@ export class GameEngine {
         });
 
         if (launch) {
-          const isStraightBurst = this.volumeRatio > 0.95;
+          // Only during MORNING_WOOD:
+          // - first 5% drained (volumeRatio > 0.95): straight jet (gravityScale = 0)
+          // - 5%..10% drained (0.90 < volumeRatio <= 0.95): smoothly ease to normal parabola (0 -> 1)
+          // - after 10% drained (volumeRatio <= 0.90): full parabola (gravityScale = 1)
+          let gravityScale = 1;
+          if (isMorningWood) {
+            if (this.volumeRatio > 0.95) {
+              gravityScale = 0;
+            } else if (this.volumeRatio > 0.90) {
+              gravityScale = (0.95 - this.volumeRatio) / 0.05;
+            }
+          }
           this.actualPitchDeg = launch.finalPitchDeg;
           this.emittedCount++;
           this.pool.spawn({
@@ -767,7 +778,7 @@ export class GameEngine {
             radius: this.volumeRatio > 0.15 ? 4.8 : 3.2,
             maxAge: 4.5,
             isMainStream: true,
-            isStraight: isStraightBurst,
+            gravityScale,
           });
 
           // Bifurcation secondary stream (GDD L144)
@@ -787,7 +798,7 @@ export class GameEngine {
               radius: 3.1,
               maxAge: 4.2,
               isMainStream: false,
-              isStraight: isStraightBurst,
+              gravityScale,
             });
           }
         }
