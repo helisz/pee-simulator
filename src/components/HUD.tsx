@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Thermometer,
   Wind,
@@ -39,12 +39,21 @@ export function HUD({
 }: HUDProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const prevScoreRef = useRef(hud.score);
+  const [scoreBump, setScoreBump] = useState(0);
 
   useEffect(() => {
     const onFsChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
     document.addEventListener('fullscreenchange', onFsChange);
     return () => document.removeEventListener('fullscreenchange', onFsChange);
   }, []);
+
+  useEffect(() => {
+    if (hud.score > prevScoreRef.current) {
+      setScoreBump((n) => n + 1);
+    }
+    prevScoreRef.current = hud.score;
+  }, [hud.score]);
 
   const toggleFullscreen = () => {
     if (!document.fullscreenElement) {
@@ -106,60 +115,65 @@ export function HUD({
           </div>
         </div>
 
-        {/* Top-Center: Rounded Shaking Liquid Volume Bar (desktop) */}
-        <div
-          className={`hidden flex-col items-center gap-1.5 sm:flex ${
-            isDraining ? 'animate-drain-shake' : ''
-          }`}
-        >
-          <div className="relative h-7 w-56 overflow-hidden rounded-full border-[3px] border-[#2B3A42] bg-[#FFFDF7] shadow-[3px_3px_0_rgba(43,58,66,0.22)] md:h-8 md:w-80">
-            <div
-              className="relative h-full rounded-full transition-[width] duration-75"
-              style={{ width: `${volumePct}%`, background: liquidGradient }}
-            >
-              <div className="pointer-events-none absolute inset-x-1 top-1 h-1.5 rounded-full bg-white/45" />
-              {volumePct > 1 && (
-                <div
-                  className={`pointer-events-none absolute right-0 top-0 h-full w-4 ${
-                    isDraining ? 'animate-liquid-tip' : ''
-                  }`}
-                  style={{
-                    background:
-                      'radial-gradient(circle at center, #FFFFFF 0%, #FFE800 50%, rgba(255,232,0,0) 100%)',
-                    boxShadow: '0 0 14px 4px rgba(255, 232, 0, 0.85)',
-                  }}
-                />
-              )}
+        {/* Top-Center: Rounded Shaking Liquid Volume Bar (desktop) + bottom-left xxxx pts */}
+        <div className="hidden flex-col items-center gap-1 sm:flex">
+          <div className={isDraining ? 'animate-drain-shake' : ''}>
+            <div className="relative h-7 w-56 overflow-hidden rounded-full border-[3px] border-[#2B3A42] bg-[#FFFDF7] shadow-[3px_3px_0_rgba(43,58,66,0.22)] md:h-8 md:w-80">
+              <div
+                className="relative h-full rounded-full transition-[width] duration-75"
+                style={{ width: `${volumePct}%`, background: liquidGradient }}
+              >
+                <div className="pointer-events-none absolute inset-x-1 top-1 h-1.5 rounded-full bg-white/45" />
+                {volumePct > 1 && (
+                  <div
+                    className={`pointer-events-none absolute right-0 top-0 h-full w-4 ${
+                      isDraining ? 'animate-liquid-tip' : ''
+                    }`}
+                    style={{
+                      background:
+                        'radial-gradient(circle at center, #FFFFFF 0%, #FFE800 50%, rgba(255,232,0,0) 100%)',
+                      boxShadow: '0 0 14px 4px rgba(255, 232, 0, 0.85)',
+                    }}
+                  />
+                )}
+              </div>
             </div>
           </div>
 
-          <div className="h-2 w-36 overflow-hidden rounded-full border-2 border-[#2B3A42] bg-[#FFFDF7] md:w-44">
+          <div className="flex w-56 items-center justify-between gap-2 md:w-80">
             <div
-              className={`h-full rounded-full transition-all duration-150 ${
-                hud.cleanliness < 35 ? 'bg-[#FF5E3A]' : 'bg-[#74C0FC]'
+              key={scoreBump}
+              className={`inline-flex items-baseline gap-1.5 tabular-nums ${
+                scoreBump > 0 ? 'animate-score-bump' : ''
               }`}
-              style={{ width: `${hud.cleanliness}%` }}
-            />
+              style={{
+                textShadow: '1.5px 1.5px 0 rgba(255, 253, 247, 0.95)',
+              }}
+            >
+              <span className="text-sm font-black tracking-tight text-[#2B3A42] md:text-base">
+                {hud.score}pts
+              </span>
+              {hud.combo > 0 && (
+                <span className="inline-flex items-center gap-0.5 text-[11px] font-black text-[#D97706]">
+                  <Sparkles className="h-3 w-3" />
+                  x{hud.combo}
+                </span>
+              )}
+            </div>
+
+            <div className="h-2 w-28 overflow-hidden rounded-full border-2 border-[#2B3A42] bg-[#FFFDF7] md:w-36">
+              <div
+                className={`h-full rounded-full transition-all duration-150 ${
+                  hud.cleanliness < 35 ? 'bg-[#FF5E3A]' : 'bg-[#74C0FC]'
+                }`}
+                style={{ width: `${hud.cleanliness}%` }}
+              />
+            </div>
           </div>
         </div>
 
-        {/* Top-Right: ONLY Score + Fullscreen + Menu Dropdown */}
+        {/* Top-Right: ONLY Fullscreen + Menu Dropdown */}
         <div className="relative flex items-start gap-1.5">
-          <div className="hud-card flex flex-col items-end px-3 py-1.5 sm:py-2">
-            <PaperPins size="sm" color="#cbd5e1" />
-            <div className="text-xs font-black tabular-nums sm:text-sm">
-              {String(hud.score).padStart(5, '0')}
-            </div>
-            {hud.combo > 0 ? (
-              <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-[#D97706]">
-                <Sparkles className="h-3 w-3" />
-                x{hud.combo}
-              </span>
-            ) : (
-              <span className="text-[10px] font-bold text-[#64748B]">PTS</span>
-            )}
-          </div>
-
           <button
             id="btn-fullscreen"
             type="button"
@@ -255,25 +269,48 @@ export function HUD({
         </div>
       </div>
 
-      {/* Mobile Rounded Liquid Progress Bar */}
-      <div className={`sm:hidden ${isDraining ? 'animate-drain-shake' : ''}`}>
-        <div className="relative h-5 w-full overflow-hidden rounded-full border-2 border-[#2B3A42] bg-[#FFFDF7]">
+      {/* Mobile Rounded Liquid Progress Bar + bottom-left xxxx pts */}
+      <div className="flex flex-col gap-1 sm:hidden">
+        <div className={isDraining ? 'animate-drain-shake' : ''}>
+          <div className="relative h-5 w-full overflow-hidden rounded-full border-2 border-[#2B3A42] bg-[#FFFDF7]">
+            <div
+              className="relative h-full rounded-full transition-[width] duration-75"
+              style={{ width: `${volumePct}%`, background: liquidGradient }}
+            >
+              <div className="pointer-events-none absolute inset-x-1 top-0.5 h-1 rounded-full bg-white/45" />
+              {volumePct > 1 && (
+                <div
+                  className={`pointer-events-none absolute right-0 top-0 h-full w-3 ${
+                    isDraining ? 'animate-liquid-tip' : ''
+                  }`}
+                  style={{
+                    background:
+                      'radial-gradient(circle at center, #FFFFFF 0%, #FFE800 55%, rgba(255,232,0,0) 100%)',
+                    boxShadow: '0 0 10px 3px rgba(255, 232, 0, 0.85)',
+                  }}
+                />
+              )}
+            </div>
+          </div>
+        </div>
+        <div className="flex items-center justify-between gap-2 px-0.5">
           <div
-            className="relative h-full rounded-full transition-[width] duration-75"
-            style={{ width: `${volumePct}%`, background: liquidGradient }}
+            key={`m-${scoreBump}`}
+            className={`inline-flex items-baseline gap-1.5 tabular-nums ${
+              scoreBump > 0 ? 'animate-score-bump' : ''
+            }`}
+            style={{
+              textShadow: '1.5px 1.5px 0 rgba(255, 253, 247, 0.95)',
+            }}
           >
-            <div className="pointer-events-none absolute inset-x-1 top-0.5 h-1 rounded-full bg-white/45" />
-            {volumePct > 1 && (
-              <div
-                className={`pointer-events-none absolute right-0 top-0 h-full w-3 ${
-                  isDraining ? 'animate-liquid-tip' : ''
-                }`}
-                style={{
-                  background:
-                    'radial-gradient(circle at center, #FFFFFF 0%, #FFE800 55%, rgba(255,232,0,0) 100%)',
-                  boxShadow: '0 0 10px 3px rgba(255, 232, 0, 0.85)',
-                }}
-              />
+            <span className="text-xs font-black tracking-tight text-[#2B3A42]">
+              {hud.score}pts
+            </span>
+            {hud.combo > 0 && (
+              <span className="inline-flex items-center gap-0.5 text-[10px] font-black text-[#D97706]">
+                <Sparkles className="h-3 w-3" />
+                x{hud.combo}
+              </span>
             )}
           </div>
         </div>

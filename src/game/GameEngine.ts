@@ -1,6 +1,7 @@
 import { Application, Container, Graphics, Sprite, Text, TextStyle } from 'pixi.js';
 import type {
   FloorDecal,
+  GameOverInfo,
   GameOverReason,
   GamePhase,
   HudSnapshot,
@@ -65,6 +66,9 @@ export class GameEngine {
   private iceSprites = new Map<number, Sprite>();
   private toiletBackGraphics = new Graphics();
   private toiletSprite = new Sprite();
+  private bowlMaskSprite = new Sprite();
+  private toiletWaterLayer = new Container();
+  private toiletWaterGraphics = new Graphics();
   private charGraphics = new Graphics();
   private charSprite = new Sprite();
   private handSprite = new Sprite();
@@ -86,6 +90,7 @@ export class GameEngine {
   private level: LevelConfig = createStarterLevel();
   private phase: GamePhase = 'title';
   private gameOverReason: GameOverReason | null = null;
+  private gameOverInfo: GameOverInfo | null = null;
 
   // Player state (logical meters)
   private playerX = 1.15;
@@ -200,6 +205,9 @@ export class GameEngine {
 
       this.toiletSprite.anchor.set(0.5, 0.85);
       this.toiletSprite.visible = false;
+      this.bowlMaskSprite.anchor.set(0.5, 0.85);
+      this.toiletWaterLayer.addChild(this.toiletWaterGraphics);
+      this.toiletWaterLayer.mask = this.bowlMaskSprite;
       this.charSprite.anchor.set(0.5, 0.94);
       this.charSprite.visible = false;
       this.handSprite.anchor.set(0.14, 0.42);
@@ -213,6 +221,8 @@ export class GameEngine {
         this.iceDecalLayer,
         this.toiletBackGraphics,
         this.toiletSprite,
+        this.bowlMaskSprite,
+        this.toiletWaterLayer,
         this.charGraphics,
         this.charSprite,
         this.handSprite,
@@ -459,6 +469,7 @@ export class GameEngine {
     this.floatingLabels = [];
 
     this.gameOverReason = null;
+    this.gameOverInfo = null;
     this.playerX = 1.05;
     this.playerY = 0;
     this.playerZ = 0;
@@ -1204,9 +1215,75 @@ export class GameEngine {
     this.floatingLabels.push({ text, life: 0, maxLife: 0.72, vy: 52 });
   }
 
+  private buildGameOverInfo(reason: GameOverReason): GameOverInfo {
+    if (reason !== 'FLOOD_ALERT') {
+      return GAME_OVER_META[reason];
+    }
+
+    const wallCount = this.surfaceStains.filter((s) => s.surface === 'wall').length;
+    const lidCount = this.surfaceStains.filter((s) => s.surface === 'lid').length;
+    const rimCount = this.rimStains.length;
+    const iceCount = this.decals.filter((d) => d.state === 'ice').length;
+    const liquidCount = this.decals.filter((d) => d.state === 'liquid').length;
+
+    const totalSpots = wallCount + lidCount + rimCount + iceCount + liquidCount;
+    const maxCategory = Math.max(wallCount, lidCount, rimCount, iceCount * 2, liquidCount);
+
+    if (iceCount >= 3 && iceCount * 2 >= maxCategory) {
+      return {
+        reason: 'FLOOD_ALERT',
+        title: '卫生间冰雕馆',
+        subtitle: '零下环境配合惊人失误，地板已铺满黄金滑冰道，保洁阿姨进门当场来了个一字马。',
+        sfxLabel: '“哇哦——溜冰场开张！”',
+      };
+    }
+    if (wallCount >= 6 && wallCount >= maxCategory * 0.7) {
+      return {
+        reason: 'FLOOD_ALERT',
+        title: '现代壁画大师',
+        subtitle: '墙壁已被你的黄金抽象派涂鸦彻底淹没，保洁阿姨含泪拍照发了朋友圈。',
+        sfxLabel: '“这是行为艺术？！”',
+      };
+    }
+    if (lidCount >= 6 && lidCount >= maxCategory * 0.7) {
+      return {
+        reason: 'FLOOD_ALERT',
+        title: '盖上画家',
+        subtitle: '大半泡全滋马桶盖上了，下一位推门的人沉默了足足十秒。',
+        sfxLabel: '“谁瞄的盖子啊！”',
+      };
+    }
+    if (rimCount >= 6 && rimCount >= maxCategory * 0.7) {
+      return {
+        reason: 'FLOOD_ALERT',
+        title: '描边艺术家',
+        subtitle: '完美避开了水池，把马桶圈精准均匀地刷了一层黄金釉。',
+        sfxLabel: '“滴水不漏（全漏圈上）”',
+      };
+    }
+    if (wallCount >= 3 && lidCount >= 3 && (liquidCount + iceCount) >= 3 && totalSpots >= 14) {
+      return {
+        reason: 'FLOOD_ALERT',
+        title: '无差别覆盖',
+        subtitle: '墙上、盖上、圈上、地上一个没落，堪称卫生间全景式立体打击！',
+        sfxLabel: '“全方位无死角！”',
+      };
+    }
+    if (liquidCount >= 8) {
+      return {
+        reason: 'FLOOD_ALERT',
+        title: '黄金水帘洞',
+        subtitle: '地面已汇成金色海洋，门缝开始向外渗水，整个楼层都响起了警报。',
+        sfxLabel: '“谁干的！站住！”',
+      };
+    }
+    return GAME_OVER_META.FLOOD_ALERT;
+  }
+
   private triggerGameOver(reason: GameOverReason): void {
     this.phase = 'gameover';
     this.gameOverReason = reason;
+    this.gameOverInfo = this.buildGameOverInfo(reason);
     if (reason === 'SLIP_AND_FALL') {
       this.sound.playSlip();
     } else if (reason === 'CEILING_BREACH') {
@@ -1221,6 +1298,7 @@ export class GameEngine {
   private triggerClear(): void {
     this.phase = 'cleared';
     this.gameOverReason = null;
+    this.gameOverInfo = null;
     this.sound.playClearFanfare();
     this.saveCurrentRecord('cleared');
     this.pushHudSnapshot();
@@ -1288,7 +1366,7 @@ export class GameEngine {
       hitsGood: this.hitsGood,
       hitsMiss: this.hitsMiss,
       accuracy,
-      gameOver: this.gameOverReason ? GAME_OVER_META[this.gameOverReason] : null,
+      gameOver: this.gameOverInfo,
       incident: {
         playerX: this.playerX,
         playerZ: this.playerZ,
@@ -1906,8 +1984,10 @@ export class GameEngine {
   private renderToilet(): void {
     const back = this.toiletBackGraphics;
     const front = this.toiletFrontGraphics;
+    const waterGfx = this.toiletWaterGraphics;
     back.clear();
     front.clear();
+    waterGfx.clear();
 
     const s = this.renderScale;
     const cx = WORLD.toiletCenterX;
@@ -1935,16 +2015,26 @@ export class GameEngine {
       this.toiletSprite.x = floorAnchor.sx;
       this.toiletSprite.y = floorAnchor.sy + 6 * s;
 
-      // Live rising yellow urine inside the toilet bowl (exact measured coordinates on toilet_open.png)
+      // Sync exact inner-bowl mask sprite with toiletSprite so rising urine is occluded by the front rim
+      this.bowlMaskSprite.texture = hasSeatDown
+        ? this.textures.toiletSeatDownBowlMask
+        : this.textures.toiletOpenBowlMask;
+      this.bowlMaskSprite.scale.set(texScale);
+      this.bowlMaskSprite.anchor.set(0.5, 0.85);
+      this.bowlMaskSprite.x = floorAnchor.sx;
+      this.bowlMaskSprite.y = floorAnchor.sy + 6 * s;
+      this.bowlMaskSprite.visible = true;
+
+      // Live rising yellow urine inside the toilet bowl (clipped by bowlMaskSprite)
       const fill = this.getToiletFillRatio();
       const waterY =
         WORLD.toiletWaterY + (WORLD.toiletWaterMaxY - WORLD.toiletWaterY) * fill;
       const waterPos = this.proj(cx, waterY, cz);
-      const expand = 1 + fill * 0.28;
-      const baseScale = hasSeatDown ? 0.78 : 1.0;
+      const expand = 1.25 + fill * 0.65;
+      const baseScale = hasSeatDown ? 0.92 : 1.05;
       const waterRx = WORLD.toiletWaterRx * baseScale * expand * WORLD.pixelsPerMeter * s;
       const waterRy =
-        WORLD.toiletWaterRz * baseScale * expand * WORLD.pixelsPerMeter * WORLD.depthTilt * 0.62 * s;
+        WORLD.toiletWaterRz * baseScale * expand * WORLD.pixelsPerMeter * WORLD.depthTilt * 0.72 * s;
 
       if (fill > 0.01) {
         // Smooth blend from pale blue water -> yellow-amber -> rich golden urine
@@ -1954,24 +2044,30 @@ export class GameEngine {
         const b = Math.round(0xfc + (0x3b - 0xfc) * blend);
         const waterHex = (r << 16) | (gCh << 8) | b;
 
-        front.beginPath()
-          .ellipse(waterPos.sx, waterPos.sy, waterRx, waterRy)
-          .fill({ color: waterHex, alpha: 0.78 + blend * 0.18 })
-          .stroke({ color: PALETTE.goldenDeep, width: 1.5 * s, alpha: 0.45 * blend });
+        // Fill slightly wider/deeper so mask edges cleanly bound the liquid surface up to the inner wall
+        waterGfx.beginPath()
+          .ellipse(waterPos.sx, waterPos.sy + 8 * s, waterRx * 1.15, waterRy * 1.35)
+          .fill({ color: waterHex, alpha: 0.86 + blend * 0.12 });
 
-        // Soft glossy yellow glint near top edge
-        front.beginPath()
-          .ellipse(waterPos.sx - waterRx * 0.25, waterPos.sy - waterRy * 0.2, waterRx * 0.35, waterRy * 0.22)
-          .fill({ color: PALETTE.acidYellow, alpha: 0.35 * blend });
+        // Top meniscus ellipse
+        waterGfx.beginPath()
+          .ellipse(waterPos.sx, waterPos.sy, waterRx, waterRy)
+          .fill({ color: waterHex, alpha: 0.92 })
+          .stroke({ color: PALETTE.goldenDeep, width: 1.4 * s, alpha: 0.42 * blend });
+
+        // Soft glossy yellow glint near upper edge
+        waterGfx.beginPath()
+          .ellipse(waterPos.sx - waterRx * 0.2, waterPos.sy - waterRy * 0.18, waterRx * 0.34, waterRy * 0.2)
+          .fill({ color: PALETTE.acidYellow, alpha: 0.4 * blend });
       }
 
-      // Animated ripple ring inside bowl
-      const ripScale = 0.34 + (Math.sin(this.ripplePhase) * 0.5 + 0.5) * 0.32;
-      front.beginPath()
+      // Animated ripple ring inside bowl (also clipped inside cavity)
+      const ripScale = 0.28 + (Math.sin(this.ripplePhase) * 0.5 + 0.5) * 0.28;
+      waterGfx.beginPath()
         .ellipse(waterPos.sx, waterPos.sy, waterRx * ripScale, waterRy * ripScale)
         .stroke({
           color: fill > 0.08 ? PALETTE.acidYellow : 0xffffff,
-          width: (fill > 0.08 ? 2.2 : 1.8) * s,
+          width: (fill > 0.08 ? 2.1 : 1.7) * s,
           alpha: fill > 0.08 ? 0.78 : 0.55,
         });
 
@@ -2001,6 +2097,7 @@ export class GameEngine {
     }
 
     this.toiletSprite.visible = false;
+    this.bowlMaskSprite.visible = false;
 
     // 2. Complete sculpted 2.5D ceramic cistern (water tank) behind/right of bowl
     const tankBackX = WORLD.toiletTankX + 0.16;

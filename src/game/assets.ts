@@ -9,7 +9,9 @@ export interface GameTextures {
   charSlip: Texture;
   flashlightHand: Texture;
   toiletOpen: Texture;
+  toiletOpenBowlMask: Texture;
   toiletSeatDown: Texture;
+  toiletSeatDownBowlMask: Texture;
   toiletLidClosed: Texture;
   iceDecal: Texture;
   bgMars: Texture;
@@ -26,7 +28,9 @@ export const ASSET_URLS = {
   charSlip: `${BASE}assets/char_slip.png`,
   flashlightHand: `${BASE}assets/flashlight_hand.png`,
   toiletOpen: `${BASE}assets/toilet_open.png`,
+  toiletOpenBowlMask: `${BASE}assets/toilet_open_bowl_mask.png`,
   toiletSeatDown: `${BASE}assets/toilet_seat_down.png`,
+  toiletSeatDownBowlMask: `${BASE}assets/toilet_seat_down_bowl_mask.png`,
   toiletLidClosed: `${BASE}assets/toilet_lid_closed.png`,
   iceDecal: `${BASE}assets/ice_decal.png`,
   bgMars: `${BASE}assets/bg_mars.jpg`,
@@ -116,7 +120,9 @@ export async function loadGameTextures(): Promise<GameTextures | null> {
       charSlip,
       flashlightHand,
       toiletOpen,
+      toiletOpenBowlMask,
       toiletSeatDown,
+      toiletSeatDownBowlMask,
       toiletLidClosed,
       iceDecal,
       bgMars,
@@ -129,7 +135,9 @@ export async function loadGameTextures(): Promise<GameTextures | null> {
       Assets.load<Texture>(ASSET_URLS.charSlip),
       Assets.load<Texture>(ASSET_URLS.flashlightHand),
       Assets.load<Texture>(ASSET_URLS.toiletOpen),
+      Assets.load<Texture>(ASSET_URLS.toiletOpenBowlMask),
       Assets.load<Texture>(ASSET_URLS.toiletSeatDown),
+      Assets.load<Texture>(ASSET_URLS.toiletSeatDownBowlMask),
       Assets.load<Texture>(ASSET_URLS.toiletLidClosed),
       Assets.load<Texture>(ASSET_URLS.iceDecal),
       Assets.load<Texture>(ASSET_URLS.bgMars),
@@ -144,7 +152,9 @@ export async function loadGameTextures(): Promise<GameTextures | null> {
       charSlip,
       flashlightHand,
       toiletOpen,
+      toiletOpenBowlMask,
       toiletSeatDown,
+      toiletSeatDownBowlMask,
       toiletLidClosed,
       iceDecal,
       bgMars,

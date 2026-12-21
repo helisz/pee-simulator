@@ -140,6 +140,18 @@
   animation: titleStamp 0.28s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+@keyframes scoreBump {
+  0% { transform: scale(1) translateX(0); }
+  22% { transform: scale(1.22) translateX(-2px) rotate(-2deg); }
+  48% { transform: scale(1.12) translateX(2px) rotate(1.5deg); }
+  75% { transform: scale(1.04) translateX(-1px) rotate(0deg); }
+  100% { transform: scale(1) translateX(0); }
+}
+
+.animate-score-bump {
+  animation: scoreBump 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 /* Mobile landscape compact 2-column modal rules (keeps desktop spacious) */
 .modal-sheet-fit {
   max-height: 92dvh;

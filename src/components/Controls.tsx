@@ -152,11 +152,7 @@ export function Controls({
       {!joy.active && (
         <div
           aria-hidden
-          className={`pointer-events-none fixed z-10 flex items-center justify-center rounded-full border-2 border-dashed border-[#2B3A42]/35 bg-[#2B3A42]/[0.05] transition-opacity ${
-            isAiming
-              ? 'bottom-28 left-8 h-16 w-16 sm:bottom-32 sm:left-10 portrait:bottom-auto portrait:left-[26%] portrait:top-[73%] portrait:h-20 portrait:w-20 portrait:-translate-x-1/2 portrait:-translate-y-1/2'
-              : 'bottom-10 left-8 h-20 w-20 sm:bottom-12 sm:left-12 portrait:bottom-auto portrait:left-[26%] portrait:top-[73%] portrait:h-20 portrait:w-20 portrait:-translate-x-1/2 portrait:-translate-y-1/2'
-          }`}
+          className="pointer-events-none fixed bottom-12 left-8 z-10 flex h-20 w-20 items-center justify-center rounded-full border-2 border-dashed border-[#2B3A42]/35 bg-[#2B3A42]/[0.05] transition-opacity sm:bottom-14 sm:left-12 portrait:bottom-auto portrait:left-[26%] portrait:top-[73%] portrait:h-20 portrait:w-20 portrait:-translate-x-1/2 portrait:-translate-y-1/2"
         >
           <div className="h-7 w-7 rounded-full border-2 border-[#2B3A42]/30 bg-[#2B3A42]/[0.08]" />
         </div>
@@ -165,7 +161,11 @@ export function Controls({
       {/* Faint Translucent Right Up/Down Arrow Guide (never blocks touches) */}
       <div
         aria-hidden
-        className="pointer-events-none fixed bottom-12 right-10 z-10 flex flex-col items-center justify-center gap-1 opacity-30 sm:bottom-14 sm:right-14 portrait:bottom-auto portrait:left-[74%] portrait:right-auto portrait:top-[73%] portrait:-translate-x-1/2 portrait:-translate-y-1/2"
+        className={`pointer-events-none fixed z-10 flex flex-col items-center justify-center gap-1 opacity-30 ${
+          isAiming
+            ? 'bottom-28 right-10 sm:bottom-32 sm:right-14 portrait:bottom-auto portrait:left-[74%] portrait:right-auto portrait:top-[72%] portrait:-translate-x-1/2 portrait:-translate-y-1/2'
+            : 'bottom-12 right-10 sm:bottom-14 sm:right-14 portrait:bottom-auto portrait:left-[74%] portrait:right-auto portrait:top-[73%] portrait:-translate-x-1/2 portrait:-translate-y-1/2'
+        }`}
       >
         <ArrowUp className="h-6 w-6 stroke-[2.5] text-[#2B3A42]" />
         <div className="h-10 w-1 rounded-full border border-dashed border-[#2B3A42]/60" />
@@ -191,9 +191,16 @@ export function Controls({
         </div>
       )}
 
-      {/* Bottom-Left Start Firing Button (only during 'aiming' paused phase) */}
+      {/* Bottom-Left Frameless Text Hint (strictly <= 50vw, NO background card) */}
+      <div className="pointer-events-none fixed bottom-2.5 left-3 z-20 max-w-[48vw] text-left">
+        <span className="text-[11px] font-black leading-tight tracking-wide text-[#2B3A42]/75 sm:text-xs">
+          {pitchDeg}° · {isTouch ? '左拖走位 / 右上下拖' : 'WASD 走位 / 右侧上下拖'}
+        </span>
+      </div>
+
+      {/* Bottom-Right Start Firing Button (only during 'aiming' paused phase) */}
       {isAiming && (
-        <div className="pointer-events-none fixed bottom-3 left-3 z-30 sm:bottom-5 sm:left-5">
+        <div className="pointer-events-none fixed bottom-3 right-3 z-30 sm:bottom-5 sm:right-5">
           <button
             id="btn-begin-firing"
             type="button"
@@ -212,13 +219,6 @@ export function Controls({
           </button>
         </div>
       )}
-
-      {/* Bottom-Right Frameless Text Hint (strictly <= 50vw, NO background card) */}
-      <div className="pointer-events-none fixed bottom-2.5 right-3 z-20 max-w-[48vw] text-right">
-        <span className="text-[11px] font-black leading-tight tracking-wide text-[#2B3A42]/75 sm:text-xs">
-          {pitchDeg}° · {isTouch ? '左拖走位 / 右上下拖' : 'WASD 走位 / 右侧上下拖'}
-        </span>
-      </div>
     </div>
   );
 }
