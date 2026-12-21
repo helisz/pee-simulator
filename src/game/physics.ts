@@ -18,6 +18,7 @@ export interface UrineParticle {
   maxAge: number;
   radius: number;
   isMainStream: boolean;
+  isStraight?: boolean;
 }
 
 export interface SplashParticle {
@@ -97,6 +98,7 @@ export class ParticlePool {
         p.maxAge = init.maxAge ?? 4.5;
         p.radius = init.radius ?? 4;
         p.isMainStream = init.isMainStream ?? true;
+        p.isStraight = init.isStraight ?? false;
         this.cursor = (idx + 1) % this.pool.length;
         return p;
       }
@@ -226,8 +228,8 @@ export function computeLaunchVelocity(
     }
   }
 
-  // 3. Final speed & angles (GDD L177-L189)
-  const morningBoost = isMorningWood ? 1.8 : 1.0;
+  // 3. Final speed & angles (GDD L177-L189) — slightly gentler morning wood boost for fairer play
+  const morningBoost = isMorningWood ? 1.42 : 1.0;
   const speed = 3.6 * ageFactor * curve * morningBoost;
 
   const shiverOffset = isShivering ? Math.sin(timeSec * 48) * 12 : 0;
@@ -270,9 +272,11 @@ export function stepPhysics(
     p.prevY = p.y;
     p.prevZ = p.z;
 
-    // External forces: planet gravity on Y, side wind on Z
-    p.vy -= gravity * dt;
-    p.vz += windZ * 0.35 * dt;
+    // External forces: skip gravity & wind for the initial 5% straight-line jet
+    if (!p.isStraight) {
+      p.vy -= gravity * dt;
+      p.vz += windZ * 0.35 * dt;
+    }
 
     p.x += p.vx * dt;
     p.y += p.vy * dt;

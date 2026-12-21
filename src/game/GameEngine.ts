@@ -678,10 +678,10 @@ export class GameEngine {
       this.playerYawDeg += (this.mouseYawTarget - this.playerYawDeg) * blend;
     }
 
-    // Morning wood spring force pulling pitch upward toward +50° (GDD L142)
+    // Morning wood spring force pulling pitch upward (softened for fairer control)
     if (isMorningWood) {
-      const pullTarget = isOldLegend ? 54 : 50;
-      const pullStrength = this.touchAimActive || this.mousePitchTarget !== null ? 1.45 : 3.4;
+      const pullTarget = isOldLegend ? 50 : 46;
+      const pullStrength = this.touchAimActive || this.mousePitchTarget !== null ? 0.9 : 2.1;
       this.playerPitchDeg += (pullTarget - this.playerPitchDeg) * pullStrength * dt;
     }
 
@@ -754,6 +754,7 @@ export class GameEngine {
         });
 
         if (launch) {
+          const isStraightBurst = this.volumeRatio > 0.95;
           this.actualPitchDeg = launch.finalPitchDeg;
           this.emittedCount++;
           this.pool.spawn({
@@ -766,6 +767,7 @@ export class GameEngine {
             radius: this.volumeRatio > 0.15 ? 4.8 : 3.2,
             maxAge: 4.5,
             isMainStream: true,
+            isStraight: isStraightBurst,
           });
 
           // Bifurcation secondary stream (GDD L144)
@@ -785,6 +787,7 @@ export class GameEngine {
               radius: 3.1,
               maxAge: 4.2,
               isMainStream: false,
+              isStraight: isStraightBurst,
             });
           }
         }
@@ -830,7 +833,10 @@ export class GameEngine {
       return;
     }
 
-    if (this.ceilingHits >= WORLD.ceilingBreachThreshold) {
+    const breachLimit = isMorningWood
+      ? WORLD.ceilingBreachThreshold * 2
+      : WORLD.ceilingBreachThreshold;
+    if (this.ceilingHits >= breachLimit) {
       this.triggerGameOver('CEILING_BREACH');
       return;
     }
@@ -1041,11 +1047,18 @@ export class GameEngine {
     }
   }
 
+  private getCleanLossFactor(): number {
+    return this.level.env.traits.includes('MORNING_WOOD') ? 0.55 : 1.0;
+  }
+
   private handleLidHit(x: number, y: number, z: number): void {
     this.hitsMiss++;
     this.combo = 0;
     this.addStyle(-GAME_CONFIG.styleLossMiss);
-    this.cleanliness = Math.max(0, this.cleanliness - WORLD.cleanlinessLossRim);
+    this.cleanliness = Math.max(
+      0,
+      this.cleanliness - WORLD.cleanlinessLossRim * this.getCleanLossFactor()
+    );
     this.sound.playRimHit();
     this.spawnSplashBurst(x - 0.02, y, z, PALETTE.goldenStream, 4, 1.35);
     if (this.surfaceStains.length < 45) {
@@ -1075,7 +1088,10 @@ export class GameEngine {
     this.hitsMiss++;
     this.combo = 0;
     this.addStyle(-GAME_CONFIG.styleLossMiss);
-    this.cleanliness = Math.max(0, this.cleanliness - WORLD.cleanlinessLossCeiling * 0.7);
+    this.cleanliness = Math.max(
+      0,
+      this.cleanliness - WORLD.cleanlinessLossCeiling * 0.7 * this.getCleanLossFactor()
+    );
     this.sound.playWallHit();
     this.spawnSplashBurst(x - 0.02, y, z, PALETTE.stainYellow, 4, 1.3);
     if (this.surfaceStains.length < 55) {
@@ -1105,7 +1121,10 @@ export class GameEngine {
     this.hitsMiss++;
     this.combo = 0;
     this.addStyle(-GAME_CONFIG.styleLossMiss);
-    this.cleanliness = Math.max(0, this.cleanliness - WORLD.cleanlinessLossRim);
+    this.cleanliness = Math.max(
+      0,
+      this.cleanliness - WORLD.cleanlinessLossRim * this.getCleanLossFactor()
+    );
     this.sound.playRimHit();
     this.spawnSplashBurst(x, y, z, PALETTE.stainYellow, 3, 1.0);
 
@@ -1125,7 +1144,10 @@ export class GameEngine {
     this.hitsMiss++;
     this.combo = 0;
     this.addStyle(-GAME_CONFIG.styleLossMiss);
-    this.cleanliness = Math.max(0, this.cleanliness - WORLD.cleanlinessLossFloor);
+    this.cleanliness = Math.max(
+      0,
+      this.cleanliness - WORLD.cleanlinessLossFloor * this.getCleanLossFactor()
+    );
     this.sound.playFloorHit();
     this.spawnSplashBurst(x, 0.02, z, PALETTE.goldenStream, 4, 1.05);
 
@@ -1155,7 +1177,10 @@ export class GameEngine {
     this.combo = 0;
     this.addStyle(-GAME_CONFIG.styleLossMiss * 1.2);
     this.ceilingHits++;
-    this.cleanliness = Math.max(0, this.cleanliness - WORLD.cleanlinessLossCeiling);
+    this.cleanliness = Math.max(
+      0,
+      this.cleanliness - WORLD.cleanlinessLossCeiling * this.getCleanLossFactor()
+    );
     if (spark) {
       this.sparkFlash = 1;
       this.sound.playElectricZap();
@@ -1364,7 +1389,13 @@ export class GameEngine {
       isFreezingEnv: env.temperature <= 0,
       isColdEnv: env.temperature <= 14,
       aimDistanceStatus: this.getAimDistanceInfo().status,
-      ceilingWarnRatio: Math.min(1, this.ceilingHits / WORLD.ceilingBreachThreshold),
+      ceilingWarnRatio: Math.min(
+        1,
+        this.ceilingHits /
+          (isMorningWood
+            ? WORLD.ceilingBreachThreshold * 2
+            : WORLD.ceilingBreachThreshold)
+      ),
       orbitHeight: Number(this.playerY.toFixed(2)),
       hitsPerfect: this.hitsPerfect,
       hitsGood: this.hitsGood,

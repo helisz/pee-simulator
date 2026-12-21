@@ -1,7 +1,8 @@
 import type { LevelConfig, PlanetId, TraitId } from '../types/game';
 import { PLANETS } from './constants';
 
-const PLANET_LIST: PlanetId[] = ['Earth', 'Moon', 'Mars', 'Jupiter', 'Asteroid'];
+// Avoid zero-gravity / ultra-low-gravity planets (Moon 0.16g, Asteroid 0.05g)
+const PLANET_LIST: PlanetId[] = ['Earth', 'Mars', 'Jupiter'];
 
 export function generateSeed(): string {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -46,9 +47,11 @@ export function generateLevel(levelId: number, seed?: string): LevelConfig {
   const age = Math.round(18 + rng() * 67); // 18..85
 
   const traits: TraitId[] = [];
-  if (rng() < 0.34) traits.push('MORNING_WOOD');
-  if (rng() < 0.28 || (age >= 75 && traits.includes('MORNING_WOOD'))) {
-    if (!traits.includes('BIFURCATION')) traits.push('BIFURCATION');
+  // Elderly (age >= 60) never get morning wood; younger players have a higher chance (72% at 18 -> 0% at 60)
+  const morningWoodChance = age >= 60 ? 0 : Math.max(0, 0.72 * (1 - (age - 18) / 42));
+  if (rng() < morningWoodChance) traits.push('MORNING_WOOD');
+  if (rng() < 0.28) {
+    traits.push('BIFURCATION');
   }
   if (rng() < 0.22) traits.push('DRUNK_SWAY');
   if (rng() < 0.3) traits.push('STRONG_WIND');
