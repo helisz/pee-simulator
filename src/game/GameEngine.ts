@@ -508,8 +508,8 @@ export class GameEngine {
 
     const roomWidthPx = 4.15 * WORLD.pixelsPerMeter * this.renderScale;
     this.originX = Math.max(20, (w - roomWidthPx) * 0.5 + 12 * this.renderScale);
-    // In portrait mode, place scene in upper-middle so lower half is clear for dual-thumb controls
-    this.originY = isPortrait ? h * 0.49 : h * 0.77;
+    // In portrait mode, place scene slightly lower (below top HUD) while leaving bottom clear for dual-thumb controls
+    this.originY = isPortrait ? h * 0.56 : h * 0.77;
     if (this.fallbackCanvas) {
       this.resizeFallbackCanvas();
     }

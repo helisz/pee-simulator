@@ -139,3 +139,40 @@
 .animate-title-stamp {
   animation: titleStamp 0.28s cubic-bezier(0.22, 1, 0.36, 1);
 }
+
+/* Mobile landscape compact 2-column modal rules (keeps desktop spacious) */
+.modal-sheet-fit {
+  max-height: 92dvh;
+  overflow-y: auto;
+}
+
+@media (orientation: landscape) and (max-height: 540px) {
+  .modal-landscape-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
+    gap: 0.75rem;
+    align-items: center;
+    max-width: 44rem;
+    padding: 0.875rem 1rem;
+  }
+
+  .modal-landscape-compact-title {
+    font-size: 1.5rem;
+    line-height: 1.1;
+  }
+
+  .modal-landscape-compact-hero {
+    font-size: 2rem;
+    line-height: 1.05;
+  }
+
+  .modal-landscape-tight {
+    padding: 0.45rem 0.6rem;
+    gap: 0.35rem;
+  }
+
+  .modal-landscape-hide-sub {
+    font-size: 0.65rem;
+    line-height: 1.25;
+  }
+}
