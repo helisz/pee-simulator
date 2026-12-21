@@ -9,6 +9,8 @@ export type TraitId =
 
 export type StyleRank = 'NONE' | 'C' | 'B' | 'A' | 'S' | 'SS' | 'SSS';
 
+export type InputMode = 'keyboard' | 'touch';
+
 export type GamePhase = 'title' | 'aiming' | 'playing' | 'cleared' | 'gameover';
 
 export type GameOverReason =

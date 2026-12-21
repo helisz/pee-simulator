@@ -7,6 +7,7 @@ import { Controls } from './components/Controls';
 import { StartOverlay } from './components/StartOverlay';
 import { GameOverModal } from './components/GameOverModal';
 import { LeaderboardModal } from './components/LeaderboardModal';
+import { InputModeModal } from './components/InputModeModal';
 
 export function App() {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -15,8 +16,12 @@ export function App() {
   const hud = useGameStore((s) => s.hud);
   const records = useGameStore((s) => s.records);
   const showLeaderboard = useGameStore((s) => s.showLeaderboard);
+  const inputMode = useGameStore((s) => s.inputMode);
+  const showInputModal = useGameStore((s) => s.showInputModal);
   const clearAllRecords = useGameStore((s) => s.clearAllRecords);
   const setShowLeaderboard = useGameStore((s) => s.setShowLeaderboard);
+  const setInputMode = useGameStore((s) => s.setInputMode);
+  const setShowInputModal = useGameStore((s) => s.setShowInputModal);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -45,13 +50,16 @@ export function App() {
       {/* Top HUD */}
       <HUD
         hud={hud}
+        inputMode={inputMode}
         onToggleMute={() => engineRef.current?.toggleMute()}
         onOpenLeaderboard={() => setShowLeaderboard(true)}
+        onOpenInputModal={() => setShowInputModal(true)}
       />
 
-      {/* Bottom Dual Controls (PC + Mobile) */}
+      {/* Bottom Dual Controls (adaptive to inputMode) */}
       <Controls
         phase={hud.phase}
+        inputMode={inputMode}
         pitchDeg={hud.playerPitchDeg}
         yawDeg={hud.playerYawDeg}
         isMorningWood={hud.isMorningWood}
@@ -99,6 +107,15 @@ export function App() {
             engineRef.current?.replaySeed(levelId, seed);
           }}
           onClear={clearAllRecords}
+        />
+      )}
+
+      {/* Initial Input Device Guide & Switch Modal */}
+      {showInputModal && (
+        <InputModeModal
+          inputMode={inputMode}
+          onSwitchMode={setInputMode}
+          onClose={() => setShowInputModal(false)}
         />
       )}
     </div>

@@ -1,11 +1,12 @@
 import { useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import { Play } from 'lucide-react';
-import type { GamePhase } from '../types/game';
+import type { GamePhase, InputMode } from '../types/game';
 import { WORLD } from '../game/constants';
 
 interface ControlsProps {
   phase: GamePhase;
+  inputMode: InputMode;
   pitchDeg: number;
   yawDeg: number;
   isMorningWood: boolean;
@@ -25,6 +26,7 @@ interface FloatingJoyState {
 
 export function Controls({
   phase,
+  inputMode,
   pitchDeg,
   yawDeg,
   isMorningWood,
@@ -35,6 +37,7 @@ export function Controls({
 }: ControlsProps) {
   const isAiming = phase === 'aiming';
   const isPlaying = phase === 'playing';
+  const isTouch = inputMode === 'touch';
 
   // Floating dynamic left joystick (spawns wherever user presses on left half)
   const [joy, setJoy] = useState<FloatingJoyState>({
@@ -105,7 +108,7 @@ export function Controls({
 
   const handleRightMove = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (aimPointerId.current !== e.pointerId) return;
-    const dy = aimStartY.current - e.clientY; // drag UP => increase pitch
+    const dy = aimStartY.current - e.clientY;
     const dx = e.clientX - aimStartX.current;
     const nextPitch = Math.max(
       WORLD.minPitchDeg,
@@ -129,7 +132,7 @@ export function Controls({
 
   return (
     <div className="pointer-events-none fixed inset-0 z-20">
-      {/* Left Half: Floating Virtual Joystick Zone (active during 'aiming' & 'playing') */}
+      {/* Left Half: Floating Virtual Joystick Zone */}
       <div
         id="left-joystick-zone"
         onPointerDown={handleLeftDown}
@@ -181,17 +184,19 @@ export function Controls({
               <Play className="h-5 w-5 fill-current" />
               开始发射
             </span>
-            <span className="rounded-full bg-[#2B3A42] px-2.5 py-0.5 text-[11px] font-bold text-[#FFD43B]">
-              按空格键 / 点击
-            </span>
+            {!isTouch && (
+              <span className="rounded-full bg-[#2B3A42] px-2.5 py-0.5 text-[11px] font-bold text-[#FFD43B]">
+                空格 Space
+              </span>
+            )}
           </button>
         </div>
       )}
 
-      {/* Bottom Hint Pills & Compact Live Angle Gauge */}
+      {/* Bottom Compact Mode-Matched Pill & Live Angle Gauge */}
       <div className="pointer-events-none fixed inset-x-0 bottom-0 flex items-end justify-between p-3 sm:p-5">
-        <span className="rounded-full border border-[#2B3A42]/30 bg-white/85 px-3 py-1 text-[11px] font-bold text-[#2B3A42] shadow-sm backdrop-blur-sm">
-          {isAiming ? '先调整初始仰角，按空格或左侧按钮开始' : '按住左半屏拖动走位 / WASD'}
+        <span className="rounded-full border border-[#2B3A42]/30 bg-white/80 px-3 py-1 text-[11px] font-bold text-[#2B3A42] shadow-sm backdrop-blur-sm">
+          {isTouch ? '左屏拖动走位' : 'WASD 走位'}
         </span>
 
         <div className="flex items-center gap-2.5 rounded-2xl border-2 border-[#2B3A42] bg-white/85 px-3 py-2 shadow-sm backdrop-blur-sm">
@@ -208,7 +213,7 @@ export function Controls({
               {pitchDeg}°
             </span>
             <span className="mt-0.5 text-[10px] font-bold text-[#435763]">
-              {isAiming ? '右侧上下拖设角' : '右侧上下拖压枪'}
+              {isTouch ? '右屏上下拖' : '按住上下拖'}
             </span>
           </div>
         </div>

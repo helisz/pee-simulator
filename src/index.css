@@ -95,3 +95,24 @@
 .animate-dmc-pop {
   animation: dmcPop 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 }
+
+@keyframes drainBarShake {
+  0%, 100% { transform: translate(0, 0); }
+  20% { transform: translate(-1px, 1px); }
+  40% { transform: translate(1px, -1px); }
+  60% { transform: translate(-1.5px, -0.5px); }
+  80% { transform: translate(1.2px, 1px); }
+}
+
+.animate-drain-shake {
+  animation: drainBarShake 0.16s linear infinite;
+}
+
+@keyframes liquidPulse {
+  0%, 100% { transform: translateX(50%) scaleY(1); opacity: 0.92; }
+  50% { transform: translateX(50%) scaleY(1.18); opacity: 1; }
+}
+
+.animate-liquid-tip {
+  animation: liquidPulse 0.42s ease-in-out infinite;
+}

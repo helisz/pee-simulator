@@ -1,8 +1,15 @@
 import { create } from 'zustand';
-import type { HudSnapshot, LevelRecord } from '../types/game';
+import type { HudSnapshot, InputMode, LevelRecord } from '../types/game';
 import { createStarterLevel } from '../game/random';
 import { WORLD } from '../game/constants';
 import { clearRecords, loadRecords, saveRecord } from '../game/storage';
+
+function detectInputMode(): InputMode {
+  if (typeof window === 'undefined') return 'keyboard';
+  const coarse = window.matchMedia?.('(pointer: coarse)').matches ?? false;
+  const hasTouch = (navigator.maxTouchPoints ?? 0) > 0;
+  return coarse || hasTouch ? 'touch' : 'keyboard';
+}
 
 const starter = createStarterLevel();
 
@@ -52,16 +59,22 @@ interface GameStore {
   hud: HudSnapshot;
   records: LevelRecord[];
   showLeaderboard: boolean;
+  inputMode: InputMode;
+  showInputModal: boolean;
   updateHud: (snapshot: HudSnapshot) => void;
   addRecord: (record: LevelRecord) => void;
   clearAllRecords: () => void;
   setShowLeaderboard: (open: boolean) => void;
+  setInputMode: (mode: InputMode) => void;
+  setShowInputModal: (open: boolean) => void;
 }
 
 export const useGameStore = create<GameStore>((set) => ({
   hud: initialHudSnapshot,
   records: loadRecords(),
   showLeaderboard: false,
+  inputMode: detectInputMode(),
+  showInputModal: true,
   updateHud: (snapshot) => set({ hud: snapshot }),
   addRecord: (record) => {
     const updated = saveRecord(record);
@@ -72,4 +85,6 @@ export const useGameStore = create<GameStore>((set) => ({
     set({ records: [] });
   },
   setShowLeaderboard: (open) => set({ showLeaderboard: open }),
+  setInputMode: (mode) => set({ inputMode: mode }),
+  setShowInputModal: (open) => set({ showInputModal: open }),
 }));
