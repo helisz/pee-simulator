@@ -1,0 +1,2516 @@
+import { Application, Container, Graphics, Sprite, Text, TextStyle } from 'pixi.js';
+import type {
+  FloorDecal,
+  GameOverReason,
+  GamePhase,
+  HudSnapshot,
+  LevelConfig,
+  LevelRecord,
+  RimStain,
+  StyleRank,
+  SurfaceStain,
+} from '../types/game';
+import {
+  GAME_CONFIG,
+  GAME_OVER_META,
+  PALETTE,
+  PLANETS,
+  STYLE_RANKS,
+  WORLD,
+} from './constants';
+import {
+  computeLaunchVelocity,
+  isInsideEllipse,
+  ParticlePool,
+  predictTrajectory,
+  project3D,
+  SplashPool,
+  stepPhysics,
+  stepSplashes,
+} from './physics';
+import { SoundEngine } from './audio';
+import { createStarterLevel, generateLevel } from './random';
+import {
+  loadFallbackImages,
+  loadGameTextures,
+  type FallbackImages,
+  type GameTextures,
+} from './assets';
+
+interface FloatingLabel {
+  text: Text;
+  life: number;
+  maxLife: number;
+  vy: number;
+}
+
+export interface EngineCallbacks {
+  onHudUpdate: (snapshot: HudSnapshot) => void;
+  onRecordSave: (record: LevelRecord) => void;
+}
+
+export class GameEngine {
+  private app: Application | null = null;
+  private containerEl: HTMLElement | null = null;
+  private destroyed = false;
+  private callbacks: EngineCallbacks;
+  private sound = new SoundEngine();
+
+  // Pixi layers
+  private worldLayer = new Container();
+  private bgGraphics = new Graphics();
+  private decalGraphics = new Graphics();
+  private iceDecalLayer = new Container();
+  private iceSprites = new Map<number, Sprite>();
+  private toiletBackGraphics = new Graphics();
+  private toiletSprite = new Sprite();
+  private charGraphics = new Graphics();
+  private charSprite = new Sprite();
+  private handSprite = new Sprite();
+  private streamGraphics = new Graphics();
+  private toiletFrontGraphics = new Graphics();
+  private fxGraphics = new Graphics();
+  private floatLayer = new Container();
+  private floatingLabels: FloatingLabel[] = [];
+  private textures: GameTextures | null = null;
+
+  // Projection transform (auto-fit to viewport)
+  private viewW = 1280;
+  private viewH = 720;
+  private originX = 160;
+  private originY = 580;
+  private renderScale = 1;
+
+  // Game state
+  private level: LevelConfig = createStarterLevel();
+  private phase: GamePhase = 'title';
+  private gameOverReason: GameOverReason | null = null;
+
+  // Player state (logical meters)
+  private playerX = 1.15;
+  private playerY = 0; // > 0 during Orbit Escape
+  private playerZ = 0;
+  private playerPitchDeg = 22;
+  private actualPitchDeg = 22;
+  private playerYawDeg = 0;
+  private slipSpin = 0;
+  private slipVx = 0;
+
+  // Input state
+  private keys = new Set<string>();
+  private joyMoveX = 0;
+  private joyMoveZ = 0;
+  private touchAimActive = false;
+  private mousePitchTarget: number | null = null;
+  private mouseYawTarget: number | null = null;
+
+  // Simulation timers & accumulators
+  private accumulator = 0;
+  private timeSec = 0;
+  private elapsedSec = 0;
+  private emitAccumulator = 0;
+  private hudEmitAccumulator = 0;
+  private hitTextCooldown = 0;
+  private sparkFlash = 0;
+  private ripplePhase = 0;
+
+  // Shivering state
+  private shiverCooldown = 4.5;
+  private shiverActiveTimer = 0;
+
+  // Scoring & stats
+  private volumeRatio = 1.0;
+  private score = 0;
+  private combo = 0;
+  private maxCombo = 0;
+  private styleMeter = 0;
+  private maxStyleMeter = 0;
+  private cleanliness = 100;
+  private ceilingHits = 0;
+  private hitsPerfect = 0;
+  private hitsGood = 0;
+  private hitsMiss = 0;
+  private orbitVelY = 0;
+
+  // Entities
+  private pool = new ParticlePool(WORLD.maxParticles);
+  private splashes = new SplashPool(240);
+  private decals: FloorDecal[] = [];
+  private rimStains: RimStain[] = [];
+  private surfaceStains: SurfaceStain[] = [];
+  private emittedCount = 0;
+  private collectedVolume = 0;
+  private nextDecalId = 1;
+
+  // Bound listeners
+  private onResizeBound = () => this.handleResize();
+  private onKeyDownBound = (e: KeyboardEvent) => this.handleKeyDown(e);
+  private onKeyUpBound = (e: KeyboardEvent) => this.handleKeyUp(e);
+
+  constructor(callbacks: EngineCallbacks) {
+    this.callbacks = callbacks;
+  }
+
+  // Fallback Canvas2D (used automatically if WebGL/WebGPU is blocked in a webview)
+  private fallbackCanvas: HTMLCanvasElement | null = null;
+  private fallbackCtx: CanvasRenderingContext2D | null = null;
+  private fallbackImages: FallbackImages | null = null;
+  private fallbackRafId: number | null = null;
+  private lastFallbackTime = 0;
+
+  public async init(container: HTMLElement): Promise<void> {
+    this.containerEl = container;
+    window.addEventListener('resize', this.onResizeBound);
+    window.addEventListener('keydown', this.onKeyDownBound);
+    window.addEventListener('keyup', this.onKeyUpBound);
+
+    try {
+      const app = new Application();
+      await app.init({
+        resizeTo: container,
+        antialias: true,
+        backgroundColor: 0xe4f1ec,
+        resolution: Math.min(window.devicePixelRatio || 1, 2),
+        autoDensity: true,
+        preference: 'webgl',
+      });
+
+      if (this.destroyed) {
+        try {
+          app.destroy(true);
+        } catch {
+          // ignore partial destroy error
+        }
+        return;
+      }
+
+      this.app = app;
+      container.innerHTML = '';
+      container.appendChild(app.canvas);
+      app.canvas.style.display = 'block';
+      app.canvas.style.width = '100%';
+      app.canvas.style.height = '100%';
+
+      app.canvas.addEventListener('webglcontextlost', (e) => {
+        e.preventDefault();
+        console.warn('[GoldenArc] WebGL context lost, switching to Canvas2D fallback.');
+        this.switchToFallbackCanvas();
+      });
+
+      this.toiletSprite.anchor.set(0.5, 0.85);
+      this.toiletSprite.visible = false;
+      this.charSprite.anchor.set(0.5, 0.94);
+      this.charSprite.visible = false;
+      this.handSprite.anchor.set(0.14, 0.42);
+      this.handSprite.visible = false;
+
+      this.worldLayer.addChild(
+        this.bgGraphics,
+        this.decalGraphics,
+        this.iceDecalLayer,
+        this.toiletBackGraphics,
+        this.toiletSprite,
+        this.charGraphics,
+        this.charSprite,
+        this.handSprite,
+        this.streamGraphics,
+        this.toiletFrontGraphics,
+        this.fxGraphics,
+        this.floatLayer
+      );
+      app.stage.addChild(this.worldLayer);
+
+      // Load transparent PNG sprites asynchronously (fallback vector renders until ready)
+      void loadGameTextures().then((loaded) => {
+        if (this.destroyed || !loaded) return;
+        this.textures = loaded;
+        this.toiletSprite.texture = loaded.toiletOpen;
+        this.toiletSprite.visible = true;
+        this.charSprite.texture = loaded.charNormalBody;
+        this.charSprite.visible = true;
+        this.handSprite.texture = loaded.flashlightHand;
+        this.handSprite.visible = true;
+        this.render();
+      });
+
+      this.handleResize();
+      this.render();
+      this.pushHudSnapshot();
+
+      app.ticker.add((ticker) => {
+        const dt = Math.min(ticker.deltaMS / 1000, 0.05);
+        this.frame(dt);
+      });
+    } catch (err) {
+      console.warn('[GoldenArc] PixiJS WebGL init failed, using Canvas2D fallback:', err);
+      if (!this.destroyed) {
+        this.switchToFallbackCanvas();
+      }
+    }
+  }
+
+  private switchToFallbackCanvas(): void {
+    if (!this.containerEl || this.destroyed || this.fallbackCanvas) return;
+    if (this.app) {
+      try {
+        this.app.destroy(true);
+      } catch {
+        // ignore
+      }
+      this.app = null;
+    }
+
+    const canvas = document.createElement('canvas');
+    canvas.style.display = 'block';
+    canvas.style.width = '100%';
+    canvas.style.height = '100%';
+    this.containerEl.innerHTML = '';
+    this.containerEl.appendChild(canvas);
+    this.fallbackCanvas = canvas;
+    this.fallbackCtx = canvas.getContext('2d');
+
+    void loadFallbackImages().then((imgs) => {
+      if (this.destroyed || !imgs) return;
+      this.fallbackImages = imgs;
+    });
+
+    this.handleResize();
+    this.resizeFallbackCanvas();
+    this.lastFallbackTime = performance.now();
+    this.pushHudSnapshot();
+
+    const loop = (now: number) => {
+      if (this.destroyed || !this.fallbackCanvas) return;
+      const dt = Math.min((now - this.lastFallbackTime) / 1000, 0.05);
+      this.lastFallbackTime = now;
+      this.frame(dt);
+      this.fallbackRafId = requestAnimationFrame(loop);
+    };
+    this.fallbackRafId = requestAnimationFrame(loop);
+  }
+
+  private resizeFallbackCanvas(): void {
+    if (!this.fallbackCanvas || !this.containerEl) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = this.containerEl.clientWidth || window.innerWidth;
+    const h = this.containerEl.clientHeight || window.innerHeight;
+    this.fallbackCanvas.width = Math.max(1, Math.round(w * dpr));
+    this.fallbackCanvas.height = Math.max(1, Math.round(h * dpr));
+    if (this.fallbackCtx) {
+      this.fallbackCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+  }
+
+  public destroy(): void {
+    this.destroyed = true;
+    window.removeEventListener('resize', this.onResizeBound);
+    window.removeEventListener('keydown', this.onKeyDownBound);
+    window.removeEventListener('keyup', this.onKeyUpBound);
+    if (this.fallbackRafId !== null) {
+      cancelAnimationFrame(this.fallbackRafId);
+      this.fallbackRafId = null;
+    }
+    if (this.app) {
+      try {
+        this.app.destroy(true);
+      } catch {
+        // ignore
+      }
+      this.app = null;
+    }
+    this.fallbackCanvas = null;
+    this.fallbackCtx = null;
+  }
+
+  // ---- Public control API ----
+
+  public startGame(level?: LevelConfig): void {
+    this.sound.unlock();
+    this.level = level ?? this.level;
+    this.resetRoundState();
+    this.phase = 'aiming';
+    this.pushHudSnapshot();
+  }
+
+  public beginFiring(): void {
+    if (this.phase !== 'aiming') return;
+    this.sound.unlock();
+    this.phase = 'playing';
+    this.mousePitchTarget = null;
+    this.mouseYawTarget = null;
+    this.pushHudSnapshot();
+  }
+
+  public retrySameLevel(): void {
+    this.sound.unlock();
+    this.resetRoundState();
+    this.phase = 'aiming';
+    this.pushHudSnapshot();
+  }
+
+  public nextRandomLevel(): void {
+    this.sound.unlock();
+    this.level = generateLevel(this.level.levelId + 1);
+    this.resetRoundState();
+    this.phase = 'aiming';
+    this.pushHudSnapshot();
+  }
+
+  public replaySeed(levelId: number, seed: string): void {
+    this.sound.unlock();
+    this.level = generateLevel(levelId, seed);
+    this.resetRoundState();
+    this.phase = 'aiming';
+    this.pushHudSnapshot();
+  }
+
+  public returnToTitle(): void {
+    this.phase = 'title';
+    this.resetRoundState();
+    this.pushHudSnapshot();
+  }
+
+  public setLevelPreview(level: LevelConfig): void {
+    this.level = level;
+    this.phase = 'title';
+    this.resetRoundState();
+    this.pushHudSnapshot();
+  }
+
+  public toggleMute(): void {
+    this.sound.unlock();
+    this.sound.toggleMute();
+    this.pushHudSnapshot();
+  }
+
+  public setVirtualMove(mx: number, mz: number): void {
+    this.joyMoveX = Math.max(-1, Math.min(1, mx));
+    this.joyMoveZ = Math.max(-1, Math.min(1, mz));
+  }
+
+  public setAimPitchYaw(pitchDeg: number, yawDeg?: number, fromTouch = false): void {
+    this.sound.unlock();
+    if (fromTouch) this.touchAimActive = true;
+    this.playerPitchDeg = Math.max(
+      WORLD.minPitchDeg,
+      Math.min(WORLD.maxPitchDeg, pitchDeg)
+    );
+    if (typeof yawDeg === 'number') {
+      this.playerYawDeg = Math.max(
+        WORLD.minYawDeg,
+        Math.min(WORLD.maxYawDeg, yawDeg)
+      );
+    }
+  }
+
+  public releaseTouchAim(): void {
+    this.touchAimActive = false;
+  }
+
+  public setMouseAim(clientX: number, clientY: number): void {
+    if (
+      (this.phase !== 'playing' && this.phase !== 'aiming') ||
+      !this.containerEl ||
+      this.touchAimActive
+    ) {
+      return;
+    }
+    const rect = this.containerEl.getBoundingClientRect();
+    const nx = (clientX - rect.left) / Math.max(1, rect.width);
+    const ny = (clientY - rect.top) / Math.max(1, rect.height);
+    // Right-half / whole screen vertical movement maps intuitively to pitch
+    const pitch = WORLD.maxPitchDeg - ny * (WORLD.maxPitchDeg - WORLD.minPitchDeg);
+    const yaw = (nx - 0.55) * 44;
+    this.mousePitchTarget = Math.max(WORLD.minPitchDeg, Math.min(WORLD.maxPitchDeg, pitch));
+    this.mouseYawTarget = Math.max(WORLD.minYawDeg, Math.min(WORLD.maxYawDeg, yaw));
+  }
+
+  public clearMouseAim(): void {
+    this.mousePitchTarget = null;
+    this.mouseYawTarget = null;
+  }
+
+  public getLevelConfig(): LevelConfig {
+    return this.level;
+  }
+
+  // ---- Internal lifecycle ----
+
+  private resetRoundState(): void {
+    this.pool.clear();
+    this.splashes.clear();
+    this.decals = [];
+    this.rimStains = [];
+    this.surfaceStains = [];
+    this.emittedCount = 0;
+    this.collectedVolume = 0;
+    for (const sp of this.iceSprites.values()) {
+      this.iceDecalLayer.removeChild(sp);
+      sp.destroy();
+    }
+    this.iceSprites.clear();
+    for (const lbl of this.floatingLabels) {
+      this.floatLayer.removeChild(lbl.text);
+      lbl.text.destroy();
+    }
+    this.floatingLabels = [];
+
+    this.gameOverReason = null;
+    this.playerX = 1.05;
+    this.playerY = 0;
+    this.playerZ = 0;
+    this.orbitVelY = 0;
+    this.slipSpin = 0;
+    this.slipVx = 0;
+
+    const hasWood = this.level.env.traits.includes('MORNING_WOOD');
+    this.playerPitchDeg = hasWood ? 44 : 24;
+    this.actualPitchDeg = this.playerPitchDeg;
+    this.playerYawDeg = 0;
+    this.mousePitchTarget = null;
+    this.mouseYawTarget = null;
+
+    this.volumeRatio = 1.0;
+    this.score = 0;
+    this.combo = 0;
+    this.maxCombo = 0;
+    this.styleMeter = 0;
+    this.maxStyleMeter = 0;
+    this.cleanliness = 100;
+    this.ceilingHits = 0;
+    this.hitsPerfect = 0;
+    this.hitsGood = 0;
+    this.hitsMiss = 0;
+    this.elapsedSec = 0;
+    this.emitAccumulator = 0;
+    this.hitTextCooldown = 0;
+    this.sparkFlash = 0;
+
+    this.shiverActiveTimer = 0;
+    this.shiverCooldown = this.level.env.temperature <= 0 ? 2.4 : 4.5;
+  }
+
+  private handleResize(): void {
+    if (!this.containerEl) return;
+    const w = this.containerEl.clientWidth || window.innerWidth;
+    const h = this.containerEl.clientHeight || window.innerHeight;
+    this.viewW = w;
+    this.viewH = h;
+
+    // Fit 4.4m width x 3.2m height cleanly inside safe viewport between HUD and controls
+    const scaleX = w / 820;
+    const scaleY = h / 630;
+    this.renderScale = Math.max(0.5, Math.min(1.08, Math.min(scaleX, scaleY)));
+
+    const roomWidthPx = 4.15 * WORLD.pixelsPerMeter * this.renderScale;
+    this.originX = Math.max(40, (w - roomWidthPx) * 0.5 + 15 * this.renderScale);
+    this.originY = h * 0.77;
+    if (this.fallbackCanvas) {
+      this.resizeFallbackCanvas();
+    }
+  }
+
+  private handleKeyDown(e: KeyboardEvent): void {
+    const code = e.code;
+    if (
+      [
+        'KeyW',
+        'KeyA',
+        'KeyS',
+        'KeyD',
+        'ArrowUp',
+        'ArrowDown',
+        'ArrowLeft',
+        'ArrowRight',
+        'Space',
+      ].includes(code)
+    ) {
+      e.preventDefault();
+    }
+    this.keys.add(code);
+    if (code === 'Space' && this.phase === 'aiming') {
+      this.beginFiring();
+    }
+  }
+
+  private handleKeyUp(e: KeyboardEvent): void {
+    this.keys.delete(e.code);
+  }
+
+  private frame(dt: number): void {
+    this.timeSec += dt;
+    this.ripplePhase += dt * 4.5;
+    this.sparkFlash = Math.max(0, this.sparkFlash - dt * 3.5);
+    this.hitTextCooldown = Math.max(0, this.hitTextCooldown - dt);
+
+    if (this.phase === 'aiming') {
+      // Allow player to walk to find the optimal sweet-spot distance before firing (timer & bladder stay frozen)
+      let moveX = this.joyMoveX;
+      let moveZ = this.joyMoveZ;
+      if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) moveX += 1;
+      if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) moveX -= 1;
+      if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) moveZ += 1;
+      if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) moveZ -= 1;
+      const moveMag = Math.hypot(moveX, moveZ);
+      if (moveMag > 1) {
+        moveX /= moveMag;
+        moveZ /= moveMag;
+      }
+      this.playerX = Math.max(
+        WORLD.floorMinX,
+        Math.min(WORLD.floorMaxX, this.playerX + moveX * WORLD.playerMoveSpeed * dt)
+      );
+      this.playerZ = Math.max(
+        WORLD.floorMinZ,
+        Math.min(WORLD.floorMaxZ, this.playerZ + moveZ * WORLD.playerMoveSpeed * dt)
+      );
+
+      this.actualPitchDeg = this.playerPitchDeg;
+    } else if (this.phase === 'playing') {
+      this.accumulator += dt;
+      while (this.accumulator >= WORLD.fixedDt) {
+        this.fixedUpdate(WORLD.fixedDt);
+        this.accumulator -= WORLD.fixedDt;
+      }
+    } else if (this.phase === 'gameover' && this.gameOverReason === 'SLIP_AND_FALL') {
+      this.slipSpin += dt * 9.5;
+      this.playerX += this.slipVx * dt;
+      this.playerY = Math.max(0, this.playerY + 0.35 * dt);
+    } else if (this.phase === 'gameover' && this.gameOverReason === 'ORBIT_ESCAPE') {
+      this.playerY += dt * 0.85;
+      this.playerX -= dt * 0.25;
+    }
+
+    // Update floating labels
+    for (let i = this.floatingLabels.length - 1; i >= 0; i--) {
+      const lbl = this.floatingLabels[i];
+      lbl.life += dt;
+      lbl.text.y -= lbl.vy * dt;
+      lbl.text.alpha = Math.max(0, 1 - lbl.life / lbl.maxLife);
+      if (lbl.life >= lbl.maxLife) {
+        this.floatLayer.removeChild(lbl.text);
+        lbl.text.destroy();
+        this.floatingLabels.splice(i, 1);
+      }
+    }
+
+    this.render();
+
+    this.hudEmitAccumulator += dt;
+    if (this.hudEmitAccumulator >= 0.08) {
+      this.hudEmitAccumulator = 0;
+      this.pushHudSnapshot();
+    }
+  }
+
+  private fixedUpdate(dt: number): void {
+    const env = this.level.env;
+    const isMorningWood = env.traits.includes('MORNING_WOOD');
+    const isOldLegend = env.age >= 75 && isMorningWood;
+    const hasBifurcation = env.traits.includes('BIFURCATION') || isOldLegend;
+    const isDrunk = env.traits.includes('DRUNK_SWAY');
+
+    this.elapsedSec += dt;
+    this.styleMeter = Math.max(0, this.styleMeter - GAME_CONFIG.styleDecayPerSec * dt);
+
+    // 1. Stall Timeout check
+    if (this.elapsedSec >= WORLD.timeLimitSec) {
+      this.triggerGameOver('STALL_TIMEOUT');
+      return;
+    }
+
+    // 2. Player movement (WASD + virtual joystick)
+    let moveX = this.joyMoveX;
+    let moveZ = this.joyMoveZ;
+    if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) moveX += 1;
+    if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) moveX -= 1;
+    if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) moveZ += 1;
+    if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) moveZ -= 1;
+
+    // Drunk sway adds gentle unwanted wobble
+    if (isDrunk) {
+      moveX += Math.sin(this.timeSec * 2.2) * 0.25;
+      moveZ += Math.cos(this.timeSec * 1.9) * 0.25;
+    }
+
+    const moveMag = Math.hypot(moveX, moveZ);
+    if (moveMag > 1) {
+      moveX /= moveMag;
+      moveZ /= moveMag;
+    }
+
+    this.playerX = Math.max(
+      WORLD.floorMinX,
+      Math.min(WORLD.floorMaxX, this.playerX + moveX * WORLD.playerMoveSpeed * dt)
+    );
+    this.playerZ = Math.max(
+      WORLD.floorMinZ,
+      Math.min(WORLD.floorMaxZ, this.playerZ + moveZ * WORLD.playerMoveSpeed * dt)
+    );
+
+    // 3. Aiming: mouse target or smooth keyboard assist + morning wood spring pull
+    if (this.mousePitchTarget !== null && !this.touchAimActive) {
+      const blend = Math.min(1, dt * 12);
+      this.playerPitchDeg += (this.mousePitchTarget - this.playerPitchDeg) * blend;
+    }
+    if (this.mouseYawTarget !== null && !this.touchAimActive) {
+      const blend = Math.min(1, dt * 12);
+      this.playerYawDeg += (this.mouseYawTarget - this.playerYawDeg) * blend;
+    }
+
+    // Morning wood spring force pulling pitch upward toward +50° (GDD L142)
+    if (isMorningWood) {
+      const pullTarget = isOldLegend ? 54 : 50;
+      const pullStrength = this.touchAimActive || this.mousePitchTarget !== null ? 1.45 : 3.4;
+      this.playerPitchDeg += (pullTarget - this.playerPitchDeg) * pullStrength * dt;
+    }
+
+    this.playerPitchDeg = Math.max(
+      WORLD.minPitchDeg,
+      Math.min(WORLD.maxPitchDeg, this.playerPitchDeg)
+    );
+
+    // 4. Temperature & Shivering logic (GDD L236-L242)
+    const isCold = env.temperature <= 14;
+    const isFreezing = env.temperature <= 0;
+    if (isCold) {
+      if (this.shiverActiveTimer > 0) {
+        this.shiverActiveTimer -= dt;
+      } else {
+        this.shiverCooldown -= dt;
+        if (this.shiverCooldown <= 0) {
+          this.shiverActiveTimer = isFreezing ? 1.0 : 0.8;
+          this.shiverCooldown = isFreezing
+            ? 2.2 + Math.random() * 2.0
+            : 4.0 + Math.random() * 3.0;
+        }
+      }
+    }
+    const isShivering = this.shiverActiveTimer > 0;
+
+    // 5. Orbit escape check (very low gravity + high pressure recoil)
+    if (env.gravityG <= 0.16 && this.volumeRatio > 0.15) {
+      const recoil = (isMorningWood ? 0.55 : 0.22) * (0.2 / Math.max(0.05, env.gravityG));
+      const sinPitch = Math.sin((this.actualPitchDeg * Math.PI) / 180);
+      if (sinPitch > 0.48 || (isMorningWood && env.gravityG <= 0.08)) {
+        this.orbitVelY += recoil * 0.28 * dt;
+      } else {
+        this.orbitVelY -= env.gravity * 0.35 * dt;
+      }
+      this.playerY = Math.max(0, this.playerY + this.orbitVelY * dt);
+      if (this.playerY <= 0 && this.orbitVelY < 0) this.orbitVelY = 0;
+
+      if (this.playerY >= WORLD.orbitEscapeHeight) {
+        this.triggerGameOver('ORBIT_ESCAPE');
+        return;
+      }
+    } else {
+      this.playerY = Math.max(0, this.playerY - 1.5 * dt);
+    }
+
+    // 6. Emit particles
+    const drainRate = 1 / WORLD.drainDurationSec;
+    this.volumeRatio = Math.max(0, this.volumeRatio - drainRate * dt);
+
+    const { x: emitterX, y: emitterY, z: emitterZ } = this.getEmitterWorldPos();
+
+    if (this.volumeRatio > 0) {
+      const rate =
+        this.volumeRatio > 0.15 ? WORLD.emitRateNormal : WORLD.emitRateDrip;
+      this.emitAccumulator += dt * rate;
+
+      while (this.emitAccumulator >= 1) {
+        this.emitAccumulator -= 1;
+        const launch = computeLaunchVelocity({
+          volumeRatio: this.volumeRatio,
+          age: env.age,
+          playerPitchDeg: this.playerPitchDeg,
+          playerYawDeg: this.playerYawDeg,
+          isMorningWood,
+          isShivering,
+          hasBifurcation,
+          isDrunk,
+          timeSec: this.timeSec,
+        });
+
+        if (launch) {
+          this.actualPitchDeg = launch.finalPitchDeg;
+          this.emittedCount++;
+          this.pool.spawn({
+            x: emitterX,
+            y: emitterY,
+            z: emitterZ,
+            vx: launch.vx,
+            vy: launch.vy,
+            vz: launch.vz,
+            radius: this.volumeRatio > 0.15 ? 4.8 : 3.2,
+            maxAge: 4.5,
+            isMainStream: true,
+          });
+
+          // Bifurcation secondary stream (GDD L144)
+          if (hasBifurcation) {
+            const sideSign = Math.random() > 0.5 ? 1 : -1;
+            const spreadRad = ((10 + Math.random() * 8) * sideSign * Math.PI) / 180;
+            const pitchRad = ((launch.finalPitchDeg + (Math.random() - 0.5) * 8) * Math.PI) / 180;
+            const yawRad = (launch.finalYawDeg * Math.PI) / 180 + spreadRad;
+            const secSpeed = launch.speed * 0.75;
+            this.pool.spawn({
+              x: emitterX,
+              y: emitterY,
+              z: emitterZ,
+              vx: secSpeed * Math.cos(pitchRad) * Math.cos(yawRad),
+              vy: secSpeed * Math.sin(pitchRad),
+              vz: secSpeed * Math.cos(pitchRad) * Math.sin(yawRad),
+              radius: 3.1,
+              maxAge: 4.2,
+              isMainStream: false,
+            });
+          }
+        }
+      }
+    }
+
+    // 7. Step physics & anti-tunneling segment-plane collisions
+    stepPhysics(this.pool, dt, env.gravity, env.windSpeed);
+    stepSplashes(this.splashes, dt, env.gravity);
+    this.resolveCollisions();
+
+    // 8. Dynamic ice freezing evolution & slip detection (GDD L225)
+    if (isFreezing) {
+      for (const d of this.decals) {
+        if (d.state === 'liquid') {
+          d.freezeProgress += dt / WORLD.freezeDurationSec;
+          if (d.freezeProgress >= 1) {
+            d.freezeProgress = 1;
+            d.state = 'ice';
+            this.sound.playFreeze();
+          }
+        }
+      }
+    }
+
+    // Player foot vs ice collision (only if standing near floor)
+    if (this.playerY < 0.12) {
+      for (const d of this.decals) {
+        if (d.state !== 'ice') continue;
+        const dist = Math.hypot(this.playerX - d.x, this.playerZ - d.z);
+        if (dist < d.radius + WORLD.playerFootRadius * 0.72) {
+          this.slipVx = moveX !== 0 ? Math.sign(moveX) * 2.2 : -1.8;
+          this.triggerGameOver('SLIP_AND_FALL');
+          return;
+        }
+      }
+    }
+
+    // 9. Cleanliness & ceiling breach checks
+    if (this.cleanliness <= 0) {
+      this.cleanliness = 0;
+      this.triggerGameOver('FLOOD_ALERT');
+      return;
+    }
+
+    if (this.ceilingHits >= WORLD.ceilingBreachThreshold) {
+      this.triggerGameOver('CEILING_BREACH');
+      return;
+    }
+
+    // 10. Check stage clear when bladder emptied and particles settled
+    if (this.volumeRatio <= 0) {
+      let activeCount = 0;
+      for (const p of this.pool.pool) {
+        if (p.active) activeCount++;
+      }
+      if (activeCount === 0) {
+        this.triggerClear();
+      }
+    }
+  }
+
+  private getToiletFillRatio(): number {
+    if (this.emittedCount <= 0) return 0;
+    const drained = Math.max(0, 1 - this.volumeRatio);
+    const ratio = (this.collectedVolume / this.emittedCount) * drained;
+    return Math.max(0, Math.min(1, ratio));
+  }
+
+  private resolveCollisions(): void {
+    const cx = WORLD.toiletCenterX;
+    const cz = WORLD.toiletCenterZ;
+    const fill = this.getToiletFillRatio();
+    const currentWaterY =
+      WORLD.toiletWaterY + (WORLD.toiletWaterMaxY - WORLD.toiletWaterY) * fill;
+    const waterExpand = 1 + fill * 0.24;
+
+    for (const p of this.pool.pool) {
+      if (!p.active) continue;
+
+      // 1. Ceiling & hanging lamp check
+      if (p.prevY <= WORLD.ceilingY && p.y > WORLD.ceilingY) {
+        p.active = false;
+        this.handleCeilingHit(p.x, WORLD.ceilingY, p.z, true);
+        continue;
+      }
+
+      const distLamp = Math.hypot(p.x - WORLD.lampX, p.y - WORLD.lampY, p.z - WORLD.lampZ);
+      if (distLamp < WORLD.lampRadius) {
+        p.active = false;
+        this.handleCeilingHit(WORLD.lampX, WORLD.lampY, WORLD.lampZ, true);
+        continue;
+      }
+
+      // 2. Upright toilet lid / tank front face (overshooting slightly high hits lid!)
+      if (p.prevX <= WORLD.toiletLidX && p.x > WORLD.toiletLidX) {
+        const denom = p.x - p.prevX;
+        const t = denom > 0.0001 ? (WORLD.toiletLidX - p.prevX) / denom : 0;
+        const hitY = p.prevY + (p.y - p.prevY) * t;
+        const hitZ = p.prevZ + (p.z - p.prevZ) * t;
+        if (
+          hitY >= WORLD.toiletRimY &&
+          hitY <= WORLD.toiletLidMaxY &&
+          Math.abs(hitZ - cz) <= WORLD.toiletLidHalfZ
+        ) {
+          p.active = false;
+          this.handleLidHit(WORLD.toiletLidX, hitY, hitZ);
+          continue;
+        }
+      }
+
+      // 3. Back wall (z <= backWallZ) or Right wall (x >= rightWallX) — super high shots hit wall!
+      if (p.prevZ >= WORLD.backWallZ && p.z < WORLD.backWallZ && p.y > 0) {
+        const denom = p.prevZ - p.z;
+        const t = denom > 0.0001 ? (p.prevZ - WORLD.backWallZ) / denom : 0;
+        const hitX = p.prevX + (p.x - p.prevX) * t;
+        const hitY = p.prevY + (p.y - p.prevY) * t;
+        p.active = false;
+        this.handleWallHit(hitX, hitY, WORLD.backWallZ);
+        continue;
+      }
+      if (p.prevX <= WORLD.rightWallX && p.x > WORLD.rightWallX && p.y > 0) {
+        const denom = p.x - p.prevX;
+        const t = denom > 0.0001 ? (WORLD.rightWallX - p.prevX) / denom : 0;
+        const hitY = p.prevY + (p.y - p.prevY) * t;
+        const hitZ = p.prevZ + (p.z - p.prevZ) * t;
+        p.active = false;
+        this.handleWallHit(WORLD.rightWallX, hitY, hitZ);
+        continue;
+      }
+
+      // 4. Toilet Rim plane (prevY >= rimY && y < rimY)
+      if (p.prevY >= WORLD.toiletRimY && p.y < WORLD.toiletRimY) {
+        const denom = p.prevY - p.y;
+        const t = denom > 0.0001 ? (p.prevY - WORLD.toiletRimY) / denom : 0;
+        const hitX = p.prevX + (p.x - p.prevX) * t;
+        const hitZ = p.prevZ + (p.z - p.prevZ) * t;
+
+        const waterScale = (this.level.env.traits.includes('SEAT_DOWN') ? 0.78 : 1.0) * waterExpand;
+        const inWaterZone = isInsideEllipse(
+          hitX,
+          hitZ,
+          cx,
+          cz,
+          WORLD.toiletWaterRx * waterScale,
+          WORLD.toiletWaterRz * waterScale
+        );
+        const inRimZone = isInsideEllipse(
+          hitX,
+          hitZ,
+          cx,
+          cz,
+          WORLD.toiletRimRx,
+          WORLD.toiletRimRz
+        );
+
+        if (inRimZone && !inWaterZone) {
+          const distRatio = Math.hypot(
+            (hitX - cx) / WORLD.toiletRimRx,
+            (hitZ - cz) / WORLD.toiletRimRz
+          );
+          if (distRatio < 0.78) {
+            // Inner ceramic wall -> GOOD (+50), slides down into water!
+            p.active = false;
+            this.handleInnerWallHit(hitX, WORLD.toiletRimY - 0.02, hitZ, p.isMainStream);
+            continue;
+          } else {
+            // Outer rim / seat ring -> Miss stain
+            p.active = false;
+            this.handleRimHit(hitX, WORLD.toiletRimY, hitZ);
+            continue;
+          }
+        }
+      }
+
+      // 5. Rising Toilet Water plane (prevY >= currentWaterY && y < currentWaterY)
+      if (p.prevY >= currentWaterY && p.y < currentWaterY) {
+        const denom = p.prevY - p.y;
+        const t = denom > 0.0001 ? (p.prevY - currentWaterY) / denom : 0;
+        const hitX = p.prevX + (p.x - p.prevX) * t;
+        const hitZ = p.prevZ + (p.z - p.prevZ) * t;
+        const waterScale = (this.level.env.traits.includes('SEAT_DOWN') ? 0.85 : 1.08) * waterExpand;
+
+        if (
+          isInsideEllipse(
+            hitX,
+            hitZ,
+            cx,
+            cz,
+            WORLD.toiletWaterRx * waterScale,
+            WORLD.toiletWaterRz * waterScale
+          )
+        ) {
+          p.active = false;
+          this.handleWaterHit(hitX, currentWaterY, hitZ, p.isMainStream);
+          continue;
+        }
+      }
+
+      // 6. Floor plane (too close / short shots hit floor)
+      if (p.prevY >= 0 && p.y < 0) {
+        const denom = p.prevY - p.y;
+        const t = denom > 0.0001 ? p.prevY / denom : 0;
+        const hitX = p.prevX + (p.x - p.prevX) * t;
+        const hitZ = p.prevZ + (p.z - p.prevZ) * t;
+        p.active = false;
+        this.handleFloorHit(hitX, hitZ);
+      }
+    }
+  }
+
+  private getStyleRank(meter: number): StyleRank {
+    for (let i = STYLE_RANKS.length - 1; i >= 0; i--) {
+      if (meter >= STYLE_RANKS[i].min) {
+        return STYLE_RANKS[i].rank;
+      }
+    }
+    return 'NONE';
+  }
+
+  private addStyle(delta: number): void {
+    this.styleMeter = Math.max(0, Math.min(599.9, this.styleMeter + delta));
+    if (this.styleMeter > this.maxStyleMeter) {
+      this.maxStyleMeter = this.styleMeter;
+    }
+  }
+
+  private handleWaterHit(x: number, y: number, z: number, isMain = true): void {
+    this.hitsPerfect++;
+    if (isMain) this.collectedVolume += 1.0;
+    this.combo++;
+    if (this.combo > this.maxCombo) this.maxCombo = this.combo;
+    this.addStyle(GAME_CONFIG.styleGainWater);
+    const bonus = Math.min(2, 1 + Math.floor(this.combo / 25) * 0.25);
+    this.score += Math.round(100 * bonus);
+    this.sound.playWaterHit(this.combo);
+    // Vivid golden-yellow water splash burst
+    this.spawnSplashBurst(
+      x,
+      y + 0.03,
+      z,
+      PALETTE.goldenStream,
+      GAME_CONFIG.splashCountWater,
+      GAME_CONFIG.splashSpeedWater
+    );
+    this.spawnSplashBurst(x, y + 0.04, z, PALETTE.acidYellow, 3, 1.45);
+    if (this.hitTextCooldown <= 0) {
+      this.spawnFloatingText('+100 PERFECT!', x, y + 0.34, z, 0xffd43b, true);
+      this.hitTextCooldown = 0.42;
+    }
+  }
+
+  private handleInnerWallHit(x: number, y: number, z: number, isMain = true): void {
+    this.hitsGood++;
+    if (isMain) this.collectedVolume += 0.85;
+    this.addStyle(GAME_CONFIG.styleGainInnerWall);
+    this.score += 50;
+    this.sound.playWallHit();
+    this.spawnSplashBurst(x, y, z, PALETTE.goldenStream, 4, 1.25);
+    if (this.hitTextCooldown <= 0) {
+      this.spawnFloatingText('+50 GOOD', x, y + 0.28, z, 0x2b3a42, false);
+      this.hitTextCooldown = 0.52;
+    }
+  }
+
+  private handleLidHit(x: number, y: number, z: number): void {
+    this.hitsMiss++;
+    this.combo = 0;
+    this.addStyle(-GAME_CONFIG.styleLossMiss);
+    this.cleanliness = Math.max(0, this.cleanliness - WORLD.cleanlinessLossRim);
+    this.sound.playRimHit();
+    this.spawnSplashBurst(x - 0.02, y, z, PALETTE.goldenStream, 4, 1.35);
+    if (this.surfaceStains.length < 45) {
+      const nearby = this.surfaceStains.find(
+        (st) => st.surface === 'lid' && Math.hypot(st.y - y, st.z - z) < 0.08
+      );
+      if (nearby) {
+        nearby.radius = Math.min(0.085, nearby.radius + 0.008);
+      } else {
+        this.surfaceStains.push({
+          id: this.nextDecalId++,
+          x,
+          y,
+          z,
+          radius: 0.038,
+          surface: 'lid',
+        });
+      }
+    }
+    if (this.hitTextCooldown <= 0) {
+      this.spawnFloatingText('滋到马桶盖!', x, y + 0.16, z, PALETTE.coralAlert, false);
+      this.hitTextCooldown = 0.55;
+    }
+  }
+
+  private handleWallHit(x: number, y: number, z: number): void {
+    this.hitsMiss++;
+    this.combo = 0;
+    this.addStyle(-GAME_CONFIG.styleLossMiss);
+    this.cleanliness = Math.max(0, this.cleanliness - WORLD.cleanlinessLossCeiling * 0.7);
+    this.sound.playWallHit();
+    this.spawnSplashBurst(x - 0.02, y, z, PALETTE.stainYellow, 4, 1.3);
+    if (this.surfaceStains.length < 55) {
+      const nearby = this.surfaceStains.find(
+        (st) => st.surface === 'wall' && Math.hypot(st.x - x, st.y - y) < 0.14
+      );
+      if (nearby) {
+        nearby.radius = Math.min(0.11, nearby.radius + 0.01);
+      } else {
+        this.surfaceStains.push({
+          id: this.nextDecalId++,
+          x,
+          y,
+          z,
+          radius: 0.048,
+          surface: 'wall',
+        });
+      }
+    }
+    if (this.hitTextCooldown <= 0) {
+      this.spawnFloatingText('滋到墙上了!', x - 0.1, y + 0.12, z, PALETTE.coralAlert, false);
+      this.hitTextCooldown = 0.55;
+    }
+  }
+
+  private handleRimHit(x: number, y: number, z: number): void {
+    this.hitsMiss++;
+    this.combo = 0;
+    this.addStyle(-GAME_CONFIG.styleLossMiss);
+    this.cleanliness = Math.max(0, this.cleanliness - WORLD.cleanlinessLossRim);
+    this.sound.playRimHit();
+    this.spawnSplashBurst(x, y, z, PALETTE.stainYellow, 3, 1.0);
+
+    const nearby = this.rimStains.find((s) => Math.hypot(s.x - x, s.z - z) < 0.08);
+    if (nearby) {
+      nearby.radius = Math.min(0.09, nearby.radius + 0.008);
+    } else if (this.rimStains.length < WORLD.maxRimStains) {
+      this.rimStains.push({ id: this.nextDecalId++, x, z, radius: 0.042 });
+    }
+    if (this.hitTextCooldown <= 0) {
+      this.spawnFloatingText('滋到马桶圈!', x, y + 0.18, z, PALETTE.coralAlert, false);
+      this.hitTextCooldown = 0.55;
+    }
+  }
+
+  private handleFloorHit(x: number, z: number): void {
+    this.hitsMiss++;
+    this.combo = 0;
+    this.addStyle(-GAME_CONFIG.styleLossMiss);
+    this.cleanliness = Math.max(0, this.cleanliness - WORLD.cleanlinessLossFloor);
+    this.sound.playFloorHit();
+    this.spawnSplashBurst(x, 0.02, z, PALETTE.goldenStream, 4, 1.05);
+
+    // Clamp decals inside room area for nice incident map rendering
+    const dx = Math.max(0.15, Math.min(3.75, x));
+    const dz = Math.max(-0.95, Math.min(0.95, z));
+
+    const nearby = this.decals.find(
+      (d) => d.state === 'liquid' && Math.hypot(d.x - dx, d.z - dz) < 0.22
+    );
+    if (nearby) {
+      nearby.radius = Math.min(0.32, nearby.radius + 0.018);
+    } else if (this.decals.length < WORLD.maxFloorDecals) {
+      this.decals.push({
+        id: this.nextDecalId++,
+        x: dx,
+        z: dz,
+        radius: 0.14,
+        state: 'liquid',
+        freezeProgress: 0,
+      });
+    }
+  }
+
+  private handleCeilingHit(x: number, y: number, z: number, spark: boolean): void {
+    this.hitsMiss++;
+    this.combo = 0;
+    this.addStyle(-GAME_CONFIG.styleLossMiss * 1.2);
+    this.ceilingHits++;
+    this.cleanliness = Math.max(0, this.cleanliness - WORLD.cleanlinessLossCeiling);
+    if (spark) {
+      this.sparkFlash = 1;
+      this.sound.playElectricZap();
+      this.spawnSplashBurst(x, y, z, PALETTE.acidYellow, 6, 2.0);
+      if (this.hitTextCooldown <= 0) {
+        this.spawnFloatingText('⚡ 漏电警告!', x, y - 0.15, z, PALETTE.coralAlert, true);
+        this.hitTextCooldown = 0.45;
+      }
+    }
+  }
+
+  private spawnSplashBurst(
+    x: number,
+    y: number,
+    z: number,
+    color: number,
+    count: number,
+    speed: number
+  ): void {
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const size =
+        GAME_CONFIG.splashSizeMin +
+        Math.random() * (GAME_CONFIG.splashSizeMax - GAME_CONFIG.splashSizeMin);
+      this.splashes.spawn(
+        x,
+        y,
+        z,
+        Math.cos(a) * speed * (0.4 + Math.random() * 0.7),
+        speed * (0.85 + Math.random() * 0.95),
+        Math.sin(a) * speed * 0.5,
+        color,
+        size,
+        0.42 + Math.random() * 0.25
+      );
+    }
+  }
+
+  private spawnFloatingText(
+    label: string,
+    x: number,
+    y: number,
+    z: number,
+    color: number,
+    big: boolean
+  ): void {
+    if (!this.app) return;
+    const pos = project3D(x, y, z, this.originX, this.originY, this.renderScale);
+    const style = new TextStyle({
+      fontSize: Math.round((big ? 19 : 14) * Math.max(0.75, this.renderScale)),
+      fontWeight: '900',
+      fill: color,
+      stroke: { color: PALETTE.navyDenim, width: big ? 4 : 3 },
+      fontFamily: '-apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif',
+    });
+    const text = new Text({ text: label, style });
+    text.anchor.set(0.5);
+    text.x = pos.sx;
+    text.y = pos.sy;
+    this.floatLayer.addChild(text);
+    this.floatingLabels.push({ text, life: 0, maxLife: 0.72, vy: 52 });
+  }
+
+  private triggerGameOver(reason: GameOverReason): void {
+    this.phase = 'gameover';
+    this.gameOverReason = reason;
+    if (reason === 'SLIP_AND_FALL') {
+      this.sound.playSlip();
+    } else if (reason === 'CEILING_BREACH') {
+      this.sound.playElectricZap();
+    } else {
+      this.sound.playGameOver();
+    }
+    this.saveCurrentRecord(reason);
+    this.pushHudSnapshot();
+  }
+
+  private triggerClear(): void {
+    this.phase = 'cleared';
+    this.gameOverReason = null;
+    this.sound.playClearFanfare();
+    this.saveCurrentRecord('cleared');
+    this.pushHudSnapshot();
+  }
+
+  private saveCurrentRecord(outcome: 'cleared' | GameOverReason): void {
+    const total = this.hitsPerfect + this.hitsGood + this.hitsMiss;
+    const accuracy =
+      total > 0 ? Math.round(((this.hitsPerfect + this.hitsGood) / total) * 100) : 0;
+
+    this.callbacks.onRecordSave({
+      levelId: this.level.levelId,
+      seed: this.level.seed,
+      highScore: this.score,
+      accuracy,
+      achievedAt: new Date().toISOString(),
+      envSnapshot: {
+        planet: this.level.env.planet,
+        gravity: this.level.env.gravity,
+        temperature: this.level.env.temperature,
+        windSpeed: this.level.env.windSpeed,
+        age: this.level.env.age,
+        traits: [...this.level.env.traits],
+      },
+      outcome,
+    });
+  }
+
+  private pushHudSnapshot(): void {
+    const env = this.level.env;
+    const isMorningWood = env.traits.includes('MORNING_WOOD');
+    const isOldLegend = env.age >= 75 && isMorningWood;
+    const total = this.hitsPerfect + this.hitsGood + this.hitsMiss;
+    const accuracy =
+      total > 0 ? Math.round(((this.hitsPerfect + this.hitsGood) / total) * 100) : 100;
+
+    this.callbacks.onHudUpdate({
+      phase: this.phase,
+      levelId: this.level.levelId,
+      seed: this.level.seed,
+      env,
+      volumeRatio: this.volumeRatio,
+      toiletFillRatio: this.getToiletFillRatio(),
+      score: this.score,
+      combo: this.combo,
+      maxCombo: this.maxCombo,
+      styleMeter: Math.round(this.styleMeter),
+      styleRank: this.getStyleRank(this.styleMeter),
+      maxStyleRank: this.getStyleRank(this.maxStyleMeter),
+      cleanliness: Math.round(this.cleanliness),
+      elapsedSec: this.elapsedSec,
+      timeLimitSec: WORLD.timeLimitSec,
+      playerPitchDeg: Math.round(this.playerPitchDeg),
+      actualPitchDeg: Math.round(this.actualPitchDeg),
+      playerYawDeg: Math.round(this.playerYawDeg),
+      isMorningWood,
+      isOldLegend,
+      isShivering: this.shiverActiveTimer > 0,
+      isFreezingEnv: env.temperature <= 0,
+      isColdEnv: env.temperature <= 14,
+      aimDistanceStatus: this.getAimDistanceInfo().status,
+      ceilingWarnRatio: Math.min(1, this.ceilingHits / WORLD.ceilingBreachThreshold),
+      orbitHeight: Number(this.playerY.toFixed(2)),
+      hitsPerfect: this.hitsPerfect,
+      hitsGood: this.hitsGood,
+      hitsMiss: this.hitsMiss,
+      accuracy,
+      gameOver: this.gameOverReason ? GAME_OVER_META[this.gameOverReason] : null,
+      incident: {
+        playerX: this.playerX,
+        playerZ: this.playerZ,
+        decals: this.decals.map((d) => ({ ...d })),
+        rimStains: this.rimStains.map((s) => ({ ...s })),
+        ceilingHits: this.ceilingHits,
+      },
+      muted: this.sound.isMuted(),
+    });
+  }
+
+  // ---- 2.5D Minimalist Vector Rendering (PixiJS v8) ----
+
+  private proj(x: number, y: number, z: number): { sx: number; sy: number } {
+    return project3D(x, y, z, this.originX, this.originY, this.renderScale);
+  }
+
+  private render(): void {
+    if (this.fallbackCtx) {
+      this.renderFallbackCanvas2D(this.fallbackCtx);
+      return;
+    }
+    if (!this.app) return;
+    this.renderBackground();
+    this.renderDecals();
+    this.renderToilet();
+    this.renderCharacter();
+    this.renderStreamAndPreview();
+    this.renderEffects();
+  }
+
+  private renderFallbackCanvas2D(ctx: CanvasRenderingContext2D): void {
+    const s = this.renderScale;
+    const env = this.level.env;
+    const planet = PLANETS[env.planet];
+    const hex = (n: number) => `#${n.toString(16).padStart(6, '0')}`;
+
+    ctx.clearRect(0, 0, this.viewW, this.viewH);
+    ctx.fillStyle = '#e4f1ec';
+    ctx.fillRect(0, 0, this.viewW, this.viewH);
+
+    // Back wall
+    const wTL = this.proj(-0.15, WORLD.ceilingY + 0.1, -1.05);
+    const wBR = this.proj(4.15, 0, -1.05);
+    ctx.fillStyle = hex(PALETTE.mintWall);
+    ctx.fillRect(wTL.sx, wTL.sy, wBR.sx - wTL.sx, wBR.sy - wTL.sy);
+
+    // Window
+    const winTL = this.proj(0.85, 2.02, -1.05);
+    const winBR = this.proj(2.15, 1.24, -1.05);
+    ctx.fillStyle = hex(planet.skyTop);
+    ctx.fillRect(winTL.sx, winTL.sy, winBR.sx - winTL.sx, winBR.sy - winTL.sy);
+    ctx.strokeStyle = hex(PALETTE.navyDenim);
+    ctx.lineWidth = 3 * s;
+    ctx.strokeRect(winTL.sx, winTL.sy, winBR.sx - winTL.sx, winBR.sy - winTL.sy);
+
+    // Floor slab
+    const fTL = this.proj(-0.15, 0, -1.05);
+    const fTR = this.proj(4.15, 0, -1.05);
+    const fBR = this.proj(4.15, 0, 1.05);
+    const fBL = this.proj(-0.15, 0, 1.05);
+    ctx.beginPath();
+    ctx.moveTo(fTL.sx, fTL.sy);
+    ctx.lineTo(fTR.sx, fTR.sy);
+    ctx.lineTo(fBR.sx, fBR.sy);
+    ctx.lineTo(fBL.sx, fBL.sy);
+    ctx.closePath();
+    ctx.fillStyle = hex(PALETTE.mintTile);
+    ctx.fill();
+    ctx.strokeStyle = hex(PALETTE.navyDenim);
+    ctx.lineWidth = 3 * s;
+    ctx.stroke();
+
+    // Decals (with ice_decal.png sprite when loaded)
+    for (const d of this.decals) {
+      const pt = this.proj(d.x, 0, d.z);
+      const rx = d.radius * WORLD.pixelsPerMeter * s;
+      const ry = rx * WORLD.depthTilt * 0.72;
+      if (d.state === 'ice' && this.fallbackImages) {
+        ctx.drawImage(
+          this.fallbackImages.iceDecal,
+          pt.sx - rx * 1.12,
+          pt.sy - ry * 1.12,
+          rx * 2.25,
+          ry * 2.25
+        );
+      } else {
+        ctx.beginPath();
+        ctx.ellipse(pt.sx, pt.sy, rx, ry, 0, 0, Math.PI * 2);
+        ctx.fillStyle = d.state === 'ice' ? '#eef9ff' : 'rgba(255, 212, 59, 0.72)';
+        ctx.fill();
+        ctx.strokeStyle = d.state === 'ice' ? '#a5d8ff' : '#f0b400';
+        ctx.lineWidth = 2 * s;
+        ctx.stroke();
+      }
+    }
+
+    // Toilet ground shadow + PNG sprite
+    const sh = this.proj(WORLD.toiletCenterX + 0.14, 0, WORLD.toiletCenterZ + 0.02);
+    ctx.beginPath();
+    ctx.ellipse(sh.sx, sh.sy + 6 * s, 128 * s, 44 * s, 0, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(43, 58, 66, 0.13)';
+    ctx.fill();
+
+    if (this.fallbackImages) {
+      const hasSeatDown = env.traits.includes('SEAT_DOWN');
+      const tImg = hasSeatDown
+        ? this.fallbackImages.toiletSeatDown
+        : this.fallbackImages.toiletOpen;
+      const tAnchor = this.proj(WORLD.toiletCenterX + 0.205, 0, WORLD.toiletCenterZ);
+      const tH = 290 * s;
+      const tW = tH * (tImg.width / Math.max(1, tImg.height));
+      ctx.drawImage(tImg, tAnchor.sx - tW * 0.5, tAnchor.sy + 6 * s - tH * 0.85, tW, tH);
+    } else {
+      const rim = this.proj(WORLD.toiletCenterX, WORLD.toiletRimY, WORLD.toiletCenterZ);
+      const water = this.proj(WORLD.toiletCenterX, WORLD.toiletWaterY, WORLD.toiletCenterZ);
+      const rimRx = WORLD.toiletRimRx * WORLD.pixelsPerMeter * s;
+      const rimRy = WORLD.toiletRimRz * WORLD.pixelsPerMeter * WORLD.depthTilt * s;
+      ctx.beginPath();
+      ctx.ellipse(rim.sx, rim.sy, rimRx, rimRy, 0, 0, Math.PI * 2);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+      ctx.strokeStyle = hex(PALETTE.navyDenim);
+      ctx.lineWidth = 3 * s;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.ellipse(water.sx, water.sy, rimRx * 0.68, rimRy * 0.68, 0, 0, Math.PI * 2);
+      ctx.fillStyle = hex(PALETTE.waterBlue);
+      ctx.fill();
+    }
+
+    // Character ground shadow + PNG sprite
+    const base = this.proj(this.playerX, this.playerY, this.playerZ);
+    const px = base.sx;
+    const py = base.sy;
+    const cShadow = this.proj(this.playerX, 0, this.playerZ);
+    ctx.beginPath();
+    ctx.ellipse(cShadow.sx, cShadow.sy, 38 * s, 16 * s, 0, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(43, 58, 66, 0.18)';
+    ctx.fill();
+
+    if (this.fallbackImages) {
+      const isSlipping =
+        this.phase === 'gameover' && this.gameOverReason === 'SLIP_AND_FALL';
+      const isMorningWood = env.traits.includes('MORNING_WOOD');
+      const isElder = env.age >= 65;
+      const cImg = isSlipping
+        ? this.fallbackImages.charSlip
+        : isElder
+        ? this.fallbackImages.charElderBody
+        : this.fallbackImages.charNormalBody;
+      const cH = (isSlipping ? 215 : isElder ? 255 : 272) * s;
+      const cW = cH * (cImg.width / Math.max(1, cImg.height));
+      const anchorY = isSlipping ? 0.72 : 0.94;
+      ctx.save();
+      ctx.translate(px, py + (isSlipping ? -24 * s : 4 * s));
+      if (isMorningWood && !isSlipping) ctx.rotate(-0.06);
+      ctx.drawImage(cImg, -cW * 0.5, -cH * anchorY, cW, cH);
+      ctx.restore();
+
+      if (!isSlipping) {
+        const hImg = this.fallbackImages.flashlightHand;
+        const pivot = this.getFlashlightPivotWorldPos();
+        const pivotPt = this.proj(pivot.x, pivot.y, pivot.z);
+        const hW = 58 * s;
+        const hH = hW * (hImg.height / Math.max(1, hImg.width));
+        ctx.save();
+        ctx.translate(pivotPt.sx, pivotPt.sy);
+        ctx.rotate((-this.actualPitchDeg * Math.PI) / 180);
+        ctx.drawImage(hImg, -hW * 0.14, -hH * 0.42, hW, hH);
+        ctx.restore();
+      }
+    } else {
+      ctx.fillStyle = hex(PALETTE.navyDenim);
+      ctx.fillRect(px - 20 * s, py - 110 * s, 40 * s, 102 * s);
+      ctx.fillStyle = '#f8fafc';
+      ctx.strokeStyle = hex(PALETTE.navyDenim);
+      ctx.lineWidth = 3 * s;
+      ctx.beginPath();
+      ctx.roundRect(px - 26 * s, py - 196 * s, 52 * s, 90 * s, 12 * s);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = hex(PALETTE.skin);
+      ctx.beginPath();
+      ctx.arc(px, py - 226 * s, 27 * s, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // Simulated drifting dashed preview arc during aiming (distance-scaled wobble)
+    if ((this.phase === 'aiming' || this.phase === 'playing') && this.volumeRatio > 0) {
+      const isAiming = this.phase === 'aiming';
+      const isMorningWood = env.traits.includes('MORNING_WOOD');
+      const isOldLegend = env.age >= 75 && isMorningWood;
+      const emitPos = this.getEmitterWorldPos();
+      const distInfo = this.getAimDistanceInfo();
+      const wobbleFactor = isAiming ? distInfo.wobbleFactor : 0;
+      const wobblePitch = isAiming
+        ? (Math.sin(this.timeSec * 2.5) * 6.8 + Math.sin(this.timeSec * 4.7 + 1.1) * 4.1) *
+          wobbleFactor
+        : 0;
+      const wobbleGravity = isAiming
+        ? env.gravity *
+          (1 + Math.sin(this.timeSec * 1.9 + 0.5) * 0.22 * wobbleFactor)
+        : env.gravity;
+      const points = predictTrajectory(
+        emitPos.x,
+        emitPos.y,
+        emitPos.z,
+        {
+          volumeRatio: this.volumeRatio,
+          age: env.age,
+          playerPitchDeg: this.playerPitchDeg + wobblePitch,
+          playerYawDeg: this.playerYawDeg,
+          isMorningWood,
+          isShivering: this.shiverActiveTimer > 0,
+          hasBifurcation: env.traits.includes('BIFURCATION') || isOldLegend,
+          isDrunk: env.traits.includes('DRUNK_SWAY'),
+          timeSec: this.timeSec,
+        },
+        wobbleGravity,
+        env.windSpeed,
+        isAiming ? 26 : 20,
+        0.042
+      );
+      const outOfSweet = isAiming && distInfo.status !== 'optimal';
+      for (let i = 0; i < points.length; i++) {
+        const pt = this.proj(points[i].x, points[i].y, points[i].z);
+        const alpha = (1 - i / points.length) * (isAiming ? 0.88 : 0.65);
+        ctx.beginPath();
+        ctx.arc(pt.sx, pt.sy, (isAiming ? 4.6 : 3.2) * s, 0, Math.PI * 2);
+        ctx.fillStyle = outOfSweet
+          ? `rgba(255, 94, 58, ${alpha})`
+          : isAiming
+          ? `rgba(255, 212, 59, ${alpha})`
+          : `rgba(255, 255, 255, ${alpha})`;
+        ctx.fill();
+        if (isAiming) {
+          ctx.strokeStyle = `rgba(43, 58, 66, ${alpha * 0.65})`;
+          ctx.lineWidth = 1.4 * s;
+          ctx.stroke();
+        }
+      }
+    }
+
+    // Rising yellow urine + rim/lid/wall stains in Canvas2D fallback
+    const fill = this.getToiletFillRatio();
+    const waterY =
+      WORLD.toiletWaterY + (WORLD.toiletWaterMaxY - WORLD.toiletWaterY) * fill;
+    const waterPos = this.proj(WORLD.toiletCenterX, waterY, WORLD.toiletCenterZ);
+    const waterRx = WORLD.toiletWaterRx * (1 + fill * 0.28) * WORLD.pixelsPerMeter * s;
+    const waterRy =
+      WORLD.toiletWaterRz * (1 + fill * 0.28) * WORLD.pixelsPerMeter * WORLD.depthTilt * 0.62 * s;
+    if (fill > 0.01) {
+      const blend = Math.min(1, fill * 1.45);
+      const r = Math.round(0x74 + (0xff - 0x74) * blend);
+      const gCh = Math.round(0xc0 + (0xd4 - 0xc0) * blend);
+      const b = Math.round(0xfc + (0x3b - 0xfc) * blend);
+      ctx.beginPath();
+      ctx.ellipse(waterPos.sx, waterPos.sy, waterRx, waterRy, 0, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(${r},${gCh},${b},${0.78 + blend * 0.18})`;
+      ctx.fill();
+    }
+    for (const st of this.rimStains) {
+      const sp = this.proj(st.x, WORLD.toiletRimY + 0.005, st.z);
+      ctx.beginPath();
+      ctx.ellipse(sp.sx, sp.sy, st.radius * WORLD.pixelsPerMeter * s, st.radius * WORLD.pixelsPerMeter * s * 0.55, 0, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(238, 196, 43, 0.85)';
+      ctx.fill();
+    }
+    for (const st of this.surfaceStains) {
+      const sp = this.proj(st.x, st.y, st.z);
+      const radPx = st.radius * WORLD.pixelsPerMeter * s;
+      ctx.beginPath();
+      ctx.ellipse(sp.sx, sp.sy, radPx * 0.72, radPx * 1.15, 0, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(238, 196, 43, 0.85)';
+      ctx.fill();
+    }
+
+    // Stream particles
+    ctx.lineCap = 'round';
+    for (const p of this.pool.pool) {
+      if (!p.active) continue;
+      const a = this.proj(p.prevX, p.prevY, p.prevZ);
+      const b = this.proj(p.x, p.y, p.z);
+      ctx.beginPath();
+      ctx.moveTo(a.sx, a.sy);
+      ctx.lineTo(b.sx, b.sy);
+      ctx.strokeStyle = p.isMainStream ? '#ffd43b' : '#ffe800';
+      ctx.lineWidth = p.radius * 2 * s;
+      ctx.stroke();
+    }
+
+    // Vivid splash droplets in Canvas2D fallback
+    for (const sp of this.splashes.pool) {
+      if (!sp.active) continue;
+      const pt = this.proj(sp.x, sp.y, sp.z);
+      const alpha = Math.max(0, 1 - sp.age / sp.maxAge);
+      ctx.beginPath();
+      ctx.arc(pt.sx, pt.sy, sp.size * s, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(255, 224, 59, ${alpha})`;
+      ctx.fill();
+      ctx.strokeStyle = `rgba(43, 58, 66, ${alpha * 0.45})`;
+      ctx.lineWidth = 1.2 * s;
+      ctx.stroke();
+    }
+  }
+
+  private renderBackground(): void {
+    const g = this.bgGraphics;
+    g.clear();
+    const env = this.level.env;
+    const planet = PLANETS[env.planet];
+    const s = this.renderScale;
+
+    // Room back wall
+    const wTL = this.proj(-0.15, WORLD.ceilingY + 0.1, -1.05);
+    const wTR = this.proj(4.15, WORLD.ceilingY + 0.1, -1.05);
+    const wBR = this.proj(4.15, 0, -1.05);
+    const wBL = this.proj(-0.15, 0, -1.05);
+
+    g.poly([wTL.sx, wTL.sy, wTR.sx, wTR.sy, wBR.sx, wBR.sy, wBL.sx, wBL.sy])
+      .fill({ color: PALETTE.mintWall });
+
+    // Subtle tile lines on back wall
+    for (let x = 0.25; x <= 4.0; x += 0.5) {
+      const a = this.proj(x, 0, -1.05);
+      const b = this.proj(x, WORLD.ceilingY, -1.05);
+      g.moveTo(a.sx, a.sy).lineTo(b.sx, b.sy).stroke({ color: PALETTE.tileLine, width: 1.5, alpha: 0.45 });
+    }
+    for (let y = 0.4; y <= WORLD.ceilingY; y += 0.45) {
+      const a = this.proj(-0.15, y, -1.05);
+      const b = this.proj(4.15, y, -1.05);
+      g.moveTo(a.sx, a.sy).lineTo(b.sx, b.sy).stroke({ color: PALETTE.tileLine, width: 1.5, alpha: 0.45 });
+    }
+
+    // Window showing planet environment outside
+    const winTL = this.proj(0.85, 2.02, -1.05);
+    const winTR = this.proj(2.15, 2.02, -1.05);
+    const winBR = this.proj(2.15, 1.24, -1.05);
+    const winBL = this.proj(0.85, 1.24, -1.05);
+
+    g.poly([winTL.sx, winTL.sy, winTR.sx, winTR.sy, winBR.sx, winBR.sy, winBL.sx, winBL.sy])
+      .fill({ color: planet.skyTop })
+      .stroke({ color: PALETTE.navyDenim, width: 3 * s });
+
+    // Lower sky band & planet horizon
+    const midL = this.proj(0.85, 1.58, -1.05);
+    const midR = this.proj(2.15, 1.58, -1.05);
+    g.poly([midL.sx, midL.sy, midR.sx, midR.sy, winBR.sx, winBR.sy, winBL.sx, winBL.sy])
+      .fill({ color: planet.skyBottom, alpha: 0.72 });
+
+    // Planet-specific window detail
+    const hL = this.proj(0.85, 1.40, -1.05);
+    const hM = this.proj(1.45, 1.52, -1.05);
+    const hR = this.proj(2.15, 1.38, -1.05);
+    g.poly([hL.sx, hL.sy, hM.sx, hM.sy, hR.sx, hR.sy, winBR.sx, winBR.sy, winBL.sx, winBL.sy])
+      .fill({ color: planet.horizonColor });
+
+    if (env.planet === 'Moon' || env.planet === 'Asteroid') {
+      const starPositions = [
+        [1.05, 1.88],
+        [1.32, 1.76],
+        [1.68, 1.91],
+        [1.95, 1.80],
+        [1.52, 1.70],
+      ];
+      for (const [sx, sy] of starPositions) {
+        const pt = this.proj(sx, sy, -1.05);
+        g.circle(pt.sx, pt.sy, 2.2 * s).fill({ color: 0xffffff, alpha: 0.9 });
+      }
+    } else if (env.planet === 'Jupiter') {
+      const band1L = this.proj(0.85, 1.78, -1.05);
+      const band1R = this.proj(2.15, 1.78, -1.05);
+      g.moveTo(band1L.sx, band1L.sy).lineTo(band1R.sx, band1R.sy)
+        .stroke({ color: 0xe9c46a, width: 7 * s, alpha: 0.55 });
+    } else if (env.planet === 'Earth') {
+      const sun = this.proj(1.88, 1.82, -1.05);
+      g.circle(sun.sx, sun.sy, 14 * s).fill({ color: 0xffe885, alpha: 0.92 });
+    }
+
+    // Window cross mullions
+    const mTop = this.proj(1.5, 2.02, -1.05);
+    const mBot = this.proj(1.5, 1.24, -1.05);
+    g.moveTo(mTop.sx, mTop.sy).lineTo(mBot.sx, mBot.sy)
+      .stroke({ color: PALETTE.ceramicWhite, width: 3.5 * s });
+    g.moveTo(midL.sx, midL.sy).lineTo(midR.sx, midR.sy)
+      .stroke({ color: PALETTE.ceramicWhite, width: 3 * s });
+
+    // Oblique floor slab
+    const fTL = this.proj(-0.15, 0, -1.05);
+    const fTR = this.proj(4.15, 0, -1.05);
+    const fBR = this.proj(4.15, 0, 1.05);
+    const fBL = this.proj(-0.15, 0, 1.05);
+    g.poly([fTL.sx, fTL.sy, fTR.sx, fTR.sy, fBR.sx, fBR.sy, fBL.sx, fBL.sy])
+      .fill({ color: PALETTE.mintTile })
+      .stroke({ color: PALETTE.navyDenim, width: 3 * s });
+
+    // Diagonal / checkerboard mint tiles for spatial distance reading
+    const stepX = 0.45;
+    const stepZ = 0.42;
+    let ix = 0;
+    for (let x = -0.15; x < 4.0; x += stepX) {
+      let iz = 0;
+      for (let z = -1.05; z < 1.0; z += stepZ) {
+        if ((ix + iz) % 2 === 0) {
+          const x2 = Math.min(4.15, x + stepX);
+          const z2 = Math.min(1.05, z + stepZ);
+          const p1 = this.proj(x, 0, z);
+          const p2 = this.proj(x2, 0, z);
+          const p3 = this.proj(x2, 0, z2);
+          const p4 = this.proj(x, 0, z2);
+          g.poly([p1.sx, p1.sy, p2.sx, p2.sy, p3.sx, p3.sy, p4.sx, p4.sy])
+            .fill({ color: PALETTE.mintTileAlt, alpha: 0.65 });
+        }
+        iz++;
+      }
+      ix++;
+    }
+
+    // Ceiling line + hanging lamp
+    const cL = this.proj(-0.15, WORLD.ceilingY, -0.15);
+    const cR = this.proj(4.15, WORLD.ceilingY, -0.15);
+    g.moveTo(cL.sx, cL.sy).lineTo(cR.sx, cR.sy)
+      .stroke({ color: PALETTE.navyDenim, width: 2.5 * s, alpha: 0.25 });
+
+    const lampTop = this.proj(WORLD.lampX, WORLD.ceilingY, WORLD.lampZ);
+    const lampPos = this.proj(WORLD.lampX, WORLD.lampY, WORLD.lampZ);
+    g.moveTo(lampTop.sx, lampTop.sy).lineTo(lampPos.sx, lampPos.sy)
+      .stroke({ color: PALETTE.navyDenim, width: 3 * s });
+
+    // Lamp shade
+    g.poly([
+      lampPos.sx - 28 * s, lampPos.sy + 14 * s,
+      lampPos.sx + 28 * s, lampPos.sy + 14 * s,
+      lampPos.sx + 10 * s, lampPos.sy - 8 * s,
+      lampPos.sx - 10 * s, lampPos.sy - 8 * s,
+    ])
+      .fill({ color: this.sparkFlash > 0.2 ? PALETTE.coralAlert : PALETTE.ceramicWhite })
+      .stroke({ color: PALETTE.navyDenim, width: 2.8 * s });
+
+    // Bulb
+    g.circle(lampPos.sx, lampPos.sy + 16 * s, 9 * s)
+      .fill({ color: this.sparkFlash > 0.2 ? PALETTE.acidYellow : 0xfff3bf })
+      .stroke({ color: PALETTE.navyDenim, width: 2 * s });
+
+    // Soft light cone
+    g.poly([
+      lampPos.sx - 26 * s, lampPos.sy + 16 * s,
+      lampPos.sx + 26 * s, lampPos.sy + 16 * s,
+      lampPos.sx + 110 * s, lampPos.sy + 260 * s,
+      lampPos.sx - 110 * s, lampPos.sy + 260 * s,
+    ]).fill({ color: 0xffffff, alpha: 0.08 });
+
+    // Subtle distance guide line on floor toward toilet
+    const guideA = this.proj(WORLD.floorMinX, 0.005, 0);
+    const guideB = this.proj(WORLD.floorMaxX, 0.005, 0);
+    g.moveTo(guideA.sx, guideA.sy).lineTo(guideB.sx, guideB.sy)
+      .stroke({ color: PALETTE.ceramicWhite, width: 2 * s, alpha: 0.45 });
+  }
+
+  private getAimDistanceInfo(): {
+    status: 'optimal' | 'too_close' | 'too_far';
+    wobbleFactor: number;
+  } {
+    const sweetMinX = 0.98;
+    const sweetMaxX = 1.56;
+    if (this.playerX < sweetMinX) {
+      const err = Math.min(1, (sweetMinX - this.playerX) / 0.55);
+      return { status: 'too_far', wobbleFactor: 0.9 + err * 1.65 };
+    }
+    if (this.playerX > sweetMaxX) {
+      const err = Math.min(1, (this.playerX - sweetMaxX) / 0.55);
+      return { status: 'too_close', wobbleFactor: 0.9 + err * 1.65 };
+    }
+    return { status: 'optimal', wobbleFactor: 0.14 };
+  }
+
+  private getFlashlightPivotWorldPos(): { x: number; y: number; z: number } {
+    const isElder = this.level.env.age >= 65;
+    return {
+      x: this.playerX + (isElder ? 0.24 : 0.21),
+      y: this.playerY + (isElder ? 0.68 : 0.66),
+      z: this.playerZ,
+    };
+  }
+
+  private getEmitterWorldPos(): { x: number; y: number; z: number } {
+    const pivot = this.getFlashlightPivotWorldPos();
+    const rad = (this.actualPitchDeg * Math.PI) / 180;
+    const tipDist = this.textures || this.fallbackImages ? 0.23 : 0.14;
+    return {
+      x: pivot.x + Math.cos(rad) * tipDist,
+      y: pivot.y + Math.sin(rad) * tipDist,
+      z: pivot.z,
+    };
+  }
+
+  private renderDecals(): void {
+    const g = this.decalGraphics;
+    g.clear();
+    const s = this.renderScale;
+    const activeIceIds = new Set<number>();
+
+    for (const d of this.decals) {
+      const pt = this.proj(d.x, 0, d.z);
+      const rx = d.radius * WORLD.pixelsPerMeter * s;
+      const ry = rx * WORLD.depthTilt * 0.72;
+
+      if (d.state === 'ice' && this.textures) {
+        activeIceIds.add(d.id);
+        let sp = this.iceSprites.get(d.id);
+        if (!sp) {
+          sp = new Sprite(this.textures.iceDecal);
+          sp.anchor.set(0.5, 0.5);
+          this.iceDecalLayer.addChild(sp);
+          this.iceSprites.set(d.id, sp);
+        }
+        sp.x = pt.sx;
+        sp.y = pt.sy;
+        sp.width = rx * 2.25;
+        sp.height = ry * 2.25;
+      } else if (d.state === 'ice') {
+        g.beginPath()
+          .ellipse(pt.sx, pt.sy, rx * 1.06, ry * 1.06)
+          .fill({ color: PALETTE.iceWhite, alpha: 0.94 })
+          .stroke({ color: PALETTE.iceRim, width: 2.5 * s });
+        g.beginPath()
+          .moveTo(pt.sx - rx * 0.45, pt.sy + ry * 0.2)
+          .lineTo(pt.sx + rx * 0.15, pt.sy - ry * 0.45)
+          .stroke({ color: 0xffffff, width: 3.5 * s, alpha: 0.95 });
+      } else {
+        const freezeAlpha = d.freezeProgress;
+        g.beginPath()
+          .ellipse(pt.sx, pt.sy, rx, ry)
+          .fill({ color: PALETTE.goldenStream, alpha: 0.68 - freezeAlpha * 0.3 })
+          .stroke({ color: PALETTE.goldenDeep, width: 1.5 * s, alpha: 0.7 });
+        if (freezeAlpha > 0.05) {
+          g.beginPath()
+            .ellipse(pt.sx, pt.sy, rx * freezeAlpha, ry * freezeAlpha)
+            .fill({ color: PALETTE.iceWhite, alpha: 0.6 });
+        }
+      }
+    }
+
+    // Remove unused ice sprites if any
+    for (const [id, sp] of this.iceSprites.entries()) {
+      if (!activeIceIds.has(id)) {
+        this.iceDecalLayer.removeChild(sp);
+        sp.destroy();
+        this.iceSprites.delete(id);
+      }
+    }
+  }
+
+  private renderToilet(): void {
+    const back = this.toiletBackGraphics;
+    const front = this.toiletFrontGraphics;
+    back.clear();
+    front.clear();
+
+    const s = this.renderScale;
+    const cx = WORLD.toiletCenterX;
+    const cz = WORLD.toiletCenterZ;
+
+    // 1. Soft ground contact shadow under whole toilet assembly
+    const sh = this.proj(cx + 0.14, 0, cz + 0.02);
+    back.beginPath()
+      .ellipse(sh.sx, sh.sy + 6 * s, 128 * s, 44 * s)
+      .fill({ color: PALETTE.navyDenim, alpha: 0.13 });
+
+    // Use high-quality AI-generated transparent PNG toilet sprite when loaded
+    if (this.textures) {
+      const hasSeatDown = this.level.env.traits.includes('SEAT_DOWN');
+      this.toiletSprite.texture = hasSeatDown
+        ? this.textures.toiletSeatDown
+        : this.textures.toiletOpen;
+      this.toiletSprite.visible = true;
+
+      const floorAnchor = this.proj(cx + 0.205, 0, cz);
+      const targetHeight = 290 * s;
+      const texScale = targetHeight / Math.max(1, this.toiletSprite.texture.height);
+      this.toiletSprite.scale.set(texScale);
+      this.toiletSprite.anchor.set(0.5, 0.85);
+      this.toiletSprite.x = floorAnchor.sx;
+      this.toiletSprite.y = floorAnchor.sy + 6 * s;
+
+      // Live rising yellow urine inside the toilet bowl (exact measured coordinates on toilet_open.png)
+      const fill = this.getToiletFillRatio();
+      const waterY =
+        WORLD.toiletWaterY + (WORLD.toiletWaterMaxY - WORLD.toiletWaterY) * fill;
+      const waterPos = this.proj(cx, waterY, cz);
+      const expand = 1 + fill * 0.28;
+      const baseScale = hasSeatDown ? 0.78 : 1.0;
+      const waterRx = WORLD.toiletWaterRx * baseScale * expand * WORLD.pixelsPerMeter * s;
+      const waterRy =
+        WORLD.toiletWaterRz * baseScale * expand * WORLD.pixelsPerMeter * WORLD.depthTilt * 0.62 * s;
+
+      if (fill > 0.01) {
+        // Smooth blend from pale blue water -> yellow-amber -> rich golden urine
+        const blend = Math.min(1, fill * 1.45);
+        const r = Math.round(0x74 + (0xff - 0x74) * blend);
+        const gCh = Math.round(0xc0 + (0xd4 - 0xc0) * blend);
+        const b = Math.round(0xfc + (0x3b - 0xfc) * blend);
+        const waterHex = (r << 16) | (gCh << 8) | b;
+
+        front.beginPath()
+          .ellipse(waterPos.sx, waterPos.sy, waterRx, waterRy)
+          .fill({ color: waterHex, alpha: 0.78 + blend * 0.18 })
+          .stroke({ color: PALETTE.goldenDeep, width: 1.5 * s, alpha: 0.45 * blend });
+
+        // Soft glossy yellow glint near top edge
+        front.beginPath()
+          .ellipse(waterPos.sx - waterRx * 0.25, waterPos.sy - waterRy * 0.2, waterRx * 0.35, waterRy * 0.22)
+          .fill({ color: PALETTE.acidYellow, alpha: 0.35 * blend });
+      }
+
+      // Animated ripple ring inside bowl
+      const ripScale = 0.34 + (Math.sin(this.ripplePhase) * 0.5 + 0.5) * 0.32;
+      front.beginPath()
+        .ellipse(waterPos.sx, waterPos.sy, waterRx * ripScale, waterRy * ripScale)
+        .stroke({
+          color: fill > 0.08 ? PALETTE.acidYellow : 0xffffff,
+          width: (fill > 0.08 ? 2.2 : 1.8) * s,
+          alpha: fill > 0.08 ? 0.78 : 0.55,
+        });
+
+      // Yellow rim stains accumulated on misses
+      for (const st of this.rimStains) {
+        const sp = this.proj(st.x, WORLD.toiletRimY + 0.005, st.z);
+        front.beginPath()
+          .ellipse(
+            sp.sx,
+            sp.sy,
+            st.radius * WORLD.pixelsPerMeter * s,
+            st.radius * WORLD.pixelsPerMeter * s * 0.55
+          )
+          .fill({ color: PALETTE.stainYellow, alpha: 0.85 });
+      }
+
+      // Yellow stains on upright toilet lid & back/right walls
+      for (const st of this.surfaceStains) {
+        const sp = this.proj(st.x, st.y, st.z);
+        const radPx = st.radius * WORLD.pixelsPerMeter * s;
+        front.beginPath()
+          .ellipse(sp.sx, sp.sy, radPx * 0.72, radPx * 1.15)
+          .fill({ color: PALETTE.stainYellow, alpha: 0.82 })
+          .stroke({ color: PALETTE.goldenDeep, width: 1 * s, alpha: 0.45 });
+      }
+      return;
+    }
+
+    this.toiletSprite.visible = false;
+
+    // 2. Complete sculpted 2.5D ceramic cistern (water tank) behind/right of bowl
+    const tankBackX = WORLD.toiletTankX + 0.16;
+    const tankFrontX = WORLD.toiletTankX - 0.14;
+    const tankTopY = WORLD.toiletTankTopY;
+    const tankBotY = 0.36;
+    const tankZ = 0.27;
+
+    const pBackL = this.proj(tankFrontX, tankTopY, cz - tankZ);
+    const pBackR = this.proj(tankBackX, tankTopY, cz - tankZ);
+    const pFrontR = this.proj(tankBackX, tankTopY, cz + tankZ);
+    const pFrontL = this.proj(tankFrontX, tankTopY, cz + tankZ);
+
+    const bBackL = this.proj(tankFrontX, tankBotY, cz - tankZ);
+    const bBackR = this.proj(tankBackX, tankBotY, cz - tankZ);
+    const bFrontR = this.proj(tankBackX, tankBotY, cz + tankZ);
+    const bFrontL = this.proj(tankFrontX, tankBotY, cz + tankZ);
+
+    // Tank left/front face (light ceramic facing player)
+    back.beginPath()
+      .moveTo(pBackL.sx, pBackL.sy)
+      .lineTo(pFrontL.sx, pFrontL.sy)
+      .lineTo(bFrontL.sx, bFrontL.sy)
+      .quadraticCurveTo(bFrontL.sx + 2 * s, bFrontL.sy + 10 * s, bFrontL.sx + 10 * s, bFrontL.sy + 10 * s)
+      .lineTo(bBackL.sx + 10 * s, bBackL.sy + 10 * s)
+      .closePath()
+      .fill({ color: 0xeaf2f5 })
+      .stroke({ color: PALETTE.navyDenim, width: 2.8 * s, join: 'round' });
+
+    // Tank right face (shaded bevel)
+    back.beginPath()
+      .moveTo(pFrontL.sx, pFrontL.sy)
+      .lineTo(pFrontR.sx, pFrontR.sy)
+      .lineTo(bFrontR.sx, bFrontR.sy)
+      .lineTo(bFrontL.sx, bFrontL.sy)
+      .closePath()
+      .fill({ color: PALETTE.ceramicShade })
+      .stroke({ color: PALETTE.navyDenim, width: 2.8 * s, join: 'round' });
+
+    // Tank back-right face
+    back.beginPath()
+      .moveTo(pBackR.sx, pBackR.sy)
+      .lineTo(pFrontR.sx, pFrontR.sy)
+      .lineTo(bFrontR.sx, bFrontR.sy)
+      .lineTo(bBackR.sx, bBackR.sy)
+      .closePath()
+      .fill({ color: 0xd6e3e8 })
+      .stroke({ color: PALETTE.navyDenim, width: 2.8 * s, join: 'round' });
+
+    // Overhanging cistern lid with subtle thickness lip
+    const lipH = 11 * s;
+    back.beginPath()
+      .moveTo(pBackL.sx - 4 * s, pBackL.sy)
+      .lineTo(pFrontL.sx - 4 * s, pFrontL.sy + 2 * s)
+      .lineTo(pFrontR.sx + 5 * s, pFrontR.sy + 2 * s)
+      .lineTo(pBackR.sx + 5 * s, pBackR.sy)
+      .lineTo(pBackR.sx + 5 * s, pBackR.sy - lipH)
+      .lineTo(pFrontR.sx + 5 * s, pFrontR.sy - lipH + 2 * s)
+      .lineTo(pFrontL.sx - 4 * s, pFrontL.sy - lipH + 2 * s)
+      .lineTo(pBackL.sx - 4 * s, pBackL.sy - lipH)
+      .closePath()
+      .fill({ color: 0xe6eff2 })
+      .stroke({ color: PALETTE.navyDenim, width: 2.4 * s, join: 'round' });
+
+    // Cistern lid top surface
+    back.beginPath()
+      .moveTo(pBackL.sx - 4 * s, pBackL.sy - lipH)
+      .lineTo(pBackR.sx + 5 * s, pBackR.sy - lipH)
+      .lineTo(pFrontR.sx + 5 * s, pFrontR.sy - lipH + 2 * s)
+      .lineTo(pFrontL.sx - 4 * s, pFrontL.sy - lipH + 2 * s)
+      .closePath()
+      .fill({ color: PALETTE.ceramicWhite })
+      .stroke({ color: PALETTE.navyDenim, width: 2.8 * s, join: 'round' });
+
+    // Chrome dual-flush oval button on tank lid
+    const btn = this.proj((tankFrontX + tankBackX) * 0.5, tankTopY + 0.055, cz);
+    back.beginPath()
+      .ellipse(btn.sx, btn.sy, 14 * s, 7 * s)
+      .fill({ color: PALETTE.flashlightSilver })
+      .stroke({ color: PALETTE.navyDenim, width: 2 * s });
+    back.beginPath()
+      .moveTo(btn.sx, btn.sy - 6 * s)
+      .lineTo(btn.sx, btn.sy + 6 * s)
+      .stroke({ color: PALETTE.navyDenim, width: 1.5 * s });
+
+    // 3. Sculpted bridge/base connecting cistern down to pedestal
+    const bridgeL = this.proj(cx + 0.25, 0.38, cz);
+    const bridgeR = this.proj(tankBackX + 0.02, 0.38, cz);
+    const baseBot = this.proj(cx + 0.06, 0.02, cz);
+    const baseRear = this.proj(tankBackX - 0.06, 0.02, cz);
+
+    back.beginPath()
+      .moveTo(bridgeL.sx, bridgeL.sy)
+      .lineTo(bridgeR.sx, bridgeR.sy)
+      .lineTo(baseRear.sx, baseRear.sy)
+      .lineTo(baseBot.sx, baseBot.sy)
+      .closePath()
+      .fill({ color: 0xe3edf0 })
+      .stroke({ color: PALETTE.navyDenim, width: 2.8 * s, join: 'round' });
+
+    // 4. Rounded ceramic pedestal foot resting on the floor
+    back.beginPath()
+      .ellipse(baseBot.sx + 20 * s, baseBot.sy + 2 * s, 74 * s, 27 * s)
+      .fill({ color: 0xdce8ec })
+      .stroke({ color: PALETTE.navyDenim, width: 3 * s });
+
+    // 5. Sculpted curved ceramic bowl belly (bezier silhouette, no flat trapezoid!)
+    const rimPos = this.proj(cx, WORLD.toiletRimY, cz);
+    const rimRx = WORLD.toiletRimRx * WORLD.pixelsPerMeter * s;
+    const rimRy = WORLD.toiletRimRz * WORLD.pixelsPerMeter * WORLD.depthTilt * s;
+
+    back.beginPath()
+      .moveTo(rimPos.sx - rimRx, rimPos.sy + 2 * s)
+      .bezierCurveTo(
+        rimPos.sx - rimRx * 0.96, rimPos.sy + 48 * s,
+        baseBot.sx - 66 * s, baseBot.sy - 28 * s,
+        baseBot.sx - 50 * s, baseBot.sy + 2 * s
+      )
+      .quadraticCurveTo(baseBot.sx + 16 * s, baseBot.sy + 26 * s, baseBot.sx + 80 * s, baseBot.sy - 2 * s)
+      .bezierCurveTo(
+        baseBot.sx + 92 * s, baseBot.sy - 30 * s,
+        rimPos.sx + rimRx * 0.98, rimPos.sy + 42 * s,
+        rimPos.sx + rimRx, rimPos.sy + 2 * s
+      )
+      .closePath()
+      .fill({ color: PALETTE.ceramicWhite })
+      .stroke({ color: PALETTE.navyDenim, width: 3.2 * s, join: 'round' });
+
+    // Subtle shaded lower belly crescent for crisp 2.5D volume
+    back.beginPath()
+      .moveTo(rimPos.sx - rimRx * 0.2, rimPos.sy + rimRy + 8 * s)
+      .quadraticCurveTo(rimPos.sx + rimRx * 0.65, rimPos.sy + rimRy + 18 * s, rimPos.sx + rimRx * 0.92, rimPos.sy + 14 * s)
+      .bezierCurveTo(
+        baseBot.sx + 86 * s, baseBot.sy - 26 * s,
+        baseBot.sx + 78 * s, baseBot.sy - 6 * s,
+        baseBot.sx + 74 * s, baseBot.sy - 2 * s
+      )
+      .quadraticCurveTo(baseBot.sx + 18 * s, baseBot.sy + 22 * s, baseBot.sx - 30 * s, baseBot.sy + 6 * s)
+      .closePath()
+      .fill({ color: 0xdce8ec, alpha: 0.72 });
+
+    // Bolt cap detail on pedestal side
+    back.beginPath()
+      .circle(baseBot.sx + 8 * s, baseBot.sy - 10 * s, 4 * s)
+      .fill({ color: PALETTE.ceramicWhite })
+      .stroke({ color: PALETTE.navyDenim, width: 1.5 * s });
+
+    // 6. Propped-up open toilet lid leaning against cistern front
+    const lidPivot = this.proj(tankFrontX - 0.04, WORLD.toiletRimY + 0.02, cz);
+    back.beginPath()
+      .ellipse(lidPivot.sx + 12 * s, lidPivot.sy - 46 * s, 18 * s, 48 * s)
+      .fill({ color: PALETTE.ceramicWhite })
+      .stroke({ color: PALETTE.navyDenim, width: 3 * s });
+    back.beginPath()
+      .ellipse(lidPivot.sx + 7 * s, lidPivot.sy - 46 * s, 11 * s, 38 * s)
+      .fill({ color: 0xebf3f6 });
+
+    // 7. Outer sculpted thick toilet seat ring
+    back.beginPath()
+      .ellipse(rimPos.sx, rimPos.sy + 4 * s, rimRx * 1.03, rimRy * 1.04)
+      .fill({ color: 0xe6eff2 })
+      .stroke({ color: PALETTE.navyDenim, width: 3 * s });
+
+    back.beginPath()
+      .ellipse(rimPos.sx, rimPos.sy, rimRx, rimRy)
+      .fill({ color: PALETTE.ceramicWhite })
+      .stroke({ color: PALETTE.navyDenim, width: 3.2 * s });
+
+    // 8. Deep inner ceramic bowl cavity with subtle wall gradient bands
+    back.beginPath()
+      .ellipse(rimPos.sx, rimPos.sy + 2 * s, rimRx * 0.76, rimRy * 0.74)
+      .fill({ color: PALETTE.ceramicInner })
+      .stroke({ color: PALETTE.navyDenim, width: 2.2 * s });
+
+    back.beginPath()
+      .ellipse(rimPos.sx + 2 * s, rimPos.sy + 8 * s, rimRx * 0.62, rimRy * 0.56)
+      .fill({ color: 0xc5dbe3 });
+
+    // 9. Clean blue water surface inside bowl (Perfect target!)
+    const waterPos = this.proj(cx, WORLD.toiletWaterY, cz);
+    const waterRx = WORLD.toiletWaterRx * WORLD.pixelsPerMeter * s;
+    const waterRy = WORLD.toiletWaterRz * WORLD.pixelsPerMeter * WORLD.depthTilt * s;
+    back.beginPath()
+      .ellipse(waterPos.sx, waterPos.sy, waterRx, waterRy)
+      .fill({ color: PALETTE.waterBlue })
+      .stroke({ color: PALETTE.waterDeep, width: 1.8 * s });
+
+    // Animated water ripple ring + glossy white glint
+    const ripScale = 0.40 + (Math.sin(this.ripplePhase) * 0.5 + 0.5) * 0.28;
+    back.beginPath()
+      .ellipse(waterPos.sx, waterPos.sy, waterRx * ripScale, waterRy * ripScale)
+      .stroke({ color: 0xffffff, width: 2 * s, alpha: 0.72 });
+
+    // 10. Yellow rim stains accumulated on misses (rendered on front layer above stream edge)
+    for (const st of this.rimStains) {
+      const sp = this.proj(st.x, WORLD.toiletRimY + 0.005, st.z);
+      front.beginPath()
+        .ellipse(
+          sp.sx,
+          sp.sy,
+          st.radius * WORLD.pixelsPerMeter * s,
+          st.radius * WORLD.pixelsPerMeter * s * 0.55
+        )
+        .fill({ color: PALETTE.stainYellow, alpha: 0.85 });
+    }
+  }
+
+  private renderCharacter(): void {
+    const g = this.charGraphics;
+    g.clear();
+    const s = this.renderScale;
+    const env = this.level.env;
+    const isMorningWood = env.traits.includes('MORNING_WOOD');
+    const isOldLegend = env.age >= 75 && isMorningWood;
+    const isShivering = this.shiverActiveTimer > 0;
+
+    // Ground shadow stays on floor even when floating in orbit escape
+    const shadowPos = this.proj(this.playerX, 0, this.playerZ);
+    const shadowShrink = Math.max(0.35, 1 - this.playerY * 0.5);
+    g.ellipse(shadowPos.sx, shadowPos.sy, 38 * s * shadowShrink, 16 * s * shadowShrink)
+      .fill({ color: PALETTE.navyDenim, alpha: 0.18 * shadowShrink });
+
+    const jitterX = isShivering ? Math.sin(this.timeSec * 65) * 5.5 * s : 0;
+    const base = this.proj(this.playerX, this.playerY, this.playerZ);
+    const px = base.sx + jitterX;
+    const py = base.sy;
+
+    // Use decoupled AI-generated body + rotating hand/flashlight PNG rig when loaded
+    if (this.textures) {
+      const isSlipping =
+        this.phase === 'gameover' && this.gameOverReason === 'SLIP_AND_FALL';
+      const isElder = env.age >= 65;
+      if (isSlipping) {
+        this.charSprite.texture = this.textures.charSlip;
+        this.handSprite.visible = false;
+      } else {
+        this.charSprite.texture = isElder
+          ? this.textures.charElderBody
+          : this.textures.charNormalBody;
+        this.handSprite.texture = this.textures.flashlightHand;
+        this.handSprite.visible = true;
+      }
+      this.charSprite.visible = true;
+
+      const targetHeight = isSlipping ? 215 * s : isElder ? 255 * s : 272 * s;
+      const texScale = targetHeight / Math.max(1, this.charSprite.texture.height);
+      this.charSprite.scale.set(texScale);
+      this.charSprite.anchor.set(0.5, isSlipping ? 0.72 : 0.94);
+      this.charSprite.x = px;
+      this.charSprite.y = py + (isSlipping ? -24 * s : 4 * s);
+      // Slight backward lean for Morning Wood, spin when slipping
+      this.charSprite.rotation = isSlipping
+        ? this.slipSpin * 0.25
+        : isMorningWood
+        ? -0.06
+        : 0;
+
+      // Rotating hand + flashlight anchored strictly at the sleeve cuff socket
+      if (!isSlipping) {
+        const pivot = this.getFlashlightPivotWorldPos();
+        const pivotPt = this.proj(pivot.x, pivot.y, pivot.z);
+        const handScale = (58 * s) / Math.max(1, this.handSprite.texture.width);
+        this.handSprite.scale.set(handScale);
+        this.handSprite.anchor.set(0.14, 0.42);
+        this.handSprite.x = pivotPt.sx + jitterX;
+        this.handSprite.y = pivotPt.sy;
+        this.handSprite.rotation = (-this.actualPitchDeg * Math.PI) / 180;
+      }
+
+      // Sweat drops & tension arc for Morning Wood
+      if (isMorningWood && !isSlipping) {
+        const pivot = this.getFlashlightPivotWorldPos();
+        const pivotPt = this.proj(pivot.x, pivot.y, pivot.z);
+        const angleRad = (-this.actualPitchDeg * Math.PI) / 180;
+        const arcStart = Math.min(-Math.PI * 0.42, angleRad);
+        const arcEnd = Math.max(-Math.PI * 0.42, angleRad);
+        g.beginPath()
+          .arc(pivotPt.sx + jitterX, pivotPt.sy, 46 * s, arcStart, arcEnd)
+          .stroke({ color: PALETTE.coralAlert, width: 3 * s, alpha: 0.85 });
+
+        const dropY = py - 245 * s + Math.sin(this.timeSec * 8) * 3 * s;
+        g.beginPath()
+          .circle(px - 22 * s, dropY, 4.5 * s)
+          .fill({ color: PALETTE.waterBlue });
+      }
+      return;
+    }
+
+    this.charSprite.visible = false;
+    this.handSprite.visible = false;
+
+    // Feet
+    const footSpread = this.phase === 'gameover' && this.gameOverReason === 'SLIP_AND_FALL' ? 18 : 11;
+    g.roundRect(px - (footSpread + 12) * s, py - 10 * s, 22 * s, 12 * s, 5 * s)
+      .fill({ color: PALETTE.navyDenim });
+    g.roundRect(px + (footSpread - 10) * s, py - 10 * s, 22 * s, 12 * s, 5 * s)
+      .fill({ color: PALETTE.navyDenim });
+
+    // Lean posture (morning wood leans back; old legend leans forward hard)
+    const leanPx = isOldLegend ? 22 * s : isMorningWood ? -10 * s : 0;
+    const slipOffsetY = this.phase === 'gameover' && this.gameOverReason === 'SLIP_AND_FALL' ? Math.sin(this.slipSpin) * 14 * s : 0;
+
+    // Legs (Navy Denim)
+    g.poly([
+      px - 20 * s, py - 10 * s,
+      px + 20 * s, py - 10 * s,
+      px + 22 * s + leanPx * 0.4, py - 110 * s + slipOffsetY,
+      px - 22 * s + leanPx * 0.4, py - 110 * s + slipOffsetY,
+    ])
+      .fill({ color: PALETTE.navyDenim })
+      .stroke({ color: 0x1b262c, width: 2.5 * s });
+
+    // Torso (Clean White Tee)
+    g.roundRect(
+      px - 26 * s + leanPx * 0.7,
+      py - 196 * s + slipOffsetY,
+      52 * s,
+      90 * s,
+      14 * s
+    )
+      .fill({ color: PALETTE.shirtWhite })
+      .stroke({ color: PALETTE.navyDenim, width: 3 * s });
+
+    // Head
+    const headX = px + leanPx;
+    const headY = py - 226 * s + slipOffsetY;
+    g.circle(headX, headY, 27 * s)
+      .fill({ color: PALETTE.skin })
+      .stroke({ color: PALETTE.navyDenim, width: 3 * s });
+
+    // Hair color reflects age (use beginPath so PixiJS v8 never connects from previous subpath)
+    const hairColor =
+      env.age >= 65
+        ? PALETTE.hairGray
+        : env.age >= 48
+        ? 0x6b7280
+        : PALETTE.hairDark;
+    g.beginPath()
+      .arc(headX - 1 * s, headY - 3 * s, 27.5 * s, Math.PI * 1.02, Math.PI * 1.98)
+      .closePath()
+      .fill({ color: hairColor })
+      .stroke({ color: PALETTE.navyDenim, width: 2.5 * s });
+
+    // Eyes
+    g.beginPath()
+      .circle(headX + 10 * s, headY - 2 * s, 3 * s)
+      .fill({ color: PALETTE.navyDenim });
+    // Expression line
+    if (isMorningWood || isShivering) {
+      g.beginPath()
+        .moveTo(headX + 5 * s, headY + 10 * s)
+        .lineTo(headX + 16 * s, headY + 8 * s)
+        .stroke({ color: PALETTE.navyDenim, width: 2.5 * s });
+    } else {
+      g.beginPath()
+        .arc(headX + 9 * s, headY + 7 * s, 5 * s, 0.25, Math.PI * 0.78)
+        .stroke({ color: PALETTE.navyDenim, width: 2.2 * s });
+    }
+
+    // Sweat drops & tension lines during Morning Wood
+    if (isMorningWood) {
+      const dropY = headY - 12 * s + Math.sin(this.timeSec * 8) * 3 * s;
+      g.beginPath().circle(headX - 28 * s, dropY, 4.5 * s).fill({ color: PALETTE.waterBlue });
+      g.beginPath()
+        .moveTo(headX - 38 * s, headY - 16 * s)
+        .lineTo(headX - 48 * s, headY - 22 * s)
+        .moveTo(headX - 38 * s, headY - 4 * s)
+        .lineTo(headX - 50 * s, headY - 4 * s)
+        .stroke({ color: PALETTE.coralAlert, width: 2.5 * s });
+    }
+
+    // Tactical Flashlight Emitter positioned at hip/groin height (silver-grey & yellow accent)
+    const emitOrigin = this.proj(
+      this.playerX + WORLD.emitterOffsetX - 0.14,
+      this.playerY + WORLD.emitterOffsetY,
+      this.playerZ
+    );
+    const angleRad = (-this.actualPitchDeg * Math.PI) / 180;
+    const len = 34 * s;
+    const tipX = emitOrigin.sx + Math.cos(angleRad) * len;
+    const tipY = emitOrigin.sy + Math.sin(angleRad) * len;
+
+    // Arm angled naturally down from shoulder to hip holding the flashlight
+    g.beginPath()
+      .moveTo(px + leanPx * 0.65 + 8 * s, py - 168 * s + slipOffsetY)
+      .lineTo(emitOrigin.sx + 2 * s, emitOrigin.sy - 6 * s)
+      .stroke({ color: PALETTE.skin, width: 10 * s, cap: 'round' });
+
+    // Flashlight barrel
+    g.beginPath()
+      .moveTo(emitOrigin.sx, emitOrigin.sy)
+      .lineTo(tipX, tipY)
+      .stroke({ color: PALETTE.navyDenim, width: 15 * s, cap: 'round' });
+    g.beginPath()
+      .moveTo(emitOrigin.sx, emitOrigin.sy)
+      .lineTo(tipX, tipY)
+      .stroke({ color: PALETTE.flashlightSilver, width: 10 * s, cap: 'round' });
+
+    // Yellow tactical collar & glowing lens
+    const midX = emitOrigin.sx + Math.cos(angleRad) * (len * 0.72);
+    const midY = emitOrigin.sy + Math.sin(angleRad) * (len * 0.72);
+    g.beginPath()
+      .moveTo(midX, midY)
+      .lineTo(tipX, tipY)
+      .stroke({ color: PALETTE.goldenStream, width: 12 * s, cap: 'butt' });
+
+    if (isMorningWood) {
+      // Red pitch angle tension arc near flashlight
+      const arcStart = Math.min(-Math.PI * 0.42, angleRad);
+      const arcEnd = Math.max(-Math.PI * 0.42, angleRad);
+      g.beginPath()
+        .arc(emitOrigin.sx, emitOrigin.sy, 50 * s, arcStart, arcEnd)
+        .stroke({ color: PALETTE.coralAlert, width: 3 * s, alpha: 0.85 });
+    }
+  }
+
+  private renderStreamAndPreview(): void {
+    const g = this.streamGraphics;
+    g.clear();
+    const s = this.renderScale;
+
+    // 1. Simulated trajectory preview dotted arc during aiming (wobbly height, imprecise) and playing
+    if ((this.phase === 'aiming' || this.phase === 'playing') && this.volumeRatio > 0) {
+      const env = this.level.env;
+      const isMorningWood = env.traits.includes('MORNING_WOOD');
+      const isOldLegend = env.age >= 75 && isMorningWood;
+      const isAiming = this.phase === 'aiming';
+      const emitPos = this.getEmitterWorldPos();
+
+      // Distance-based wobble: steady inside sweet spot, wild height swings when too close or too far
+      const distInfo = this.getAimDistanceInfo();
+      const wobbleFactor = isAiming ? distInfo.wobbleFactor : 0;
+      const wobblePitch = isAiming
+        ? (Math.sin(this.timeSec * 2.5) * 6.8 + Math.sin(this.timeSec * 4.7 + 1.1) * 4.1) *
+          wobbleFactor
+        : 0;
+      const wobbleGravity = isAiming
+        ? env.gravity *
+          (1 + Math.sin(this.timeSec * 1.9 + 0.5) * 0.22 * wobbleFactor)
+        : env.gravity;
+
+      const points = predictTrajectory(
+        emitPos.x,
+        emitPos.y,
+        emitPos.z,
+        {
+          volumeRatio: this.volumeRatio,
+          age: env.age,
+          playerPitchDeg: this.playerPitchDeg + wobblePitch,
+          playerYawDeg: this.playerYawDeg,
+          isMorningWood,
+          isShivering: this.shiverActiveTimer > 0,
+          hasBifurcation: env.traits.includes('BIFURCATION') || isOldLegend,
+          isDrunk: env.traits.includes('DRUNK_SWAY'),
+          timeSec: this.timeSec,
+        },
+        wobbleGravity,
+        env.windSpeed,
+        isAiming ? 28 : 22,
+        0.042
+      );
+
+      const outOfSweet = isAiming && distInfo.status !== 'optimal';
+      for (let i = 0; i < points.length; i++) {
+        const pt = this.proj(points[i].x, points[i].y, points[i].z);
+        const alpha = (1 - i / points.length) * (isAiming ? 0.92 : 0.72);
+        const dotR = (isAiming ? 4.8 : isMorningWood ? 4 : 3.2) * s;
+        g.beginPath()
+          .circle(pt.sx, pt.sy, dotR)
+          .fill({
+            color:
+              outOfSweet || isMorningWood
+                ? PALETTE.coralAlert
+                : isAiming
+                ? PALETTE.goldenStream
+                : PALETTE.ceramicWhite,
+            alpha,
+          });
+        if (isAiming) {
+          g.stroke({ color: PALETTE.navyDenim, width: 1.4 * s, alpha: alpha * 0.65 });
+        }
+      }
+    }
+
+    // 2. Active particle stream (capsule segments for continuous golden flow)
+    for (const p of this.pool.pool) {
+      if (!p.active) continue;
+      const prev = this.proj(p.prevX, p.prevY, p.prevZ);
+      const curr = this.proj(p.x, p.y, p.z);
+      const rad = p.radius * s;
+
+      // Dark subtle outline / specular capsule
+      g.moveTo(prev.sx, prev.sy)
+        .lineTo(curr.sx, curr.sy)
+        .stroke({
+          color: p.isMainStream ? PALETTE.goldenStream : PALETTE.acidYellow,
+          width: rad * 2.1,
+          cap: 'round',
+        });
+
+      // White translucent highlight edge (GDD L229)
+      g.moveTo(prev.sx, prev.sy - rad * 0.35)
+        .lineTo(curr.sx, curr.sy - rad * 0.35)
+        .stroke({
+          color: 0xffffff,
+          width: Math.max(1.5, rad * 0.7),
+          alpha: 0.42,
+          cap: 'round',
+        });
+    }
+
+    // 3. Splash droplets (vivid golden with crisp micro-outline)
+    for (const sp of this.splashes.pool) {
+      if (!sp.active) continue;
+      const pt = this.proj(sp.x, sp.y, sp.z);
+      const alpha = Math.max(0, 1 - sp.age / sp.maxAge);
+      g.beginPath()
+        .circle(pt.sx, pt.sy, sp.size * s)
+        .fill({ color: sp.color, alpha })
+        .stroke({ color: PALETTE.navyDenim, width: 1.2 * s, alpha: alpha * 0.42 });
+    }
+  }
+
+  private renderEffects(): void {
+    const g = this.fxGraphics;
+    g.clear();
+    const env = this.level.env;
+    const s = this.renderScale;
+
+    // Electric sparks when ceiling lamp hit
+    if (this.sparkFlash > 0.05) {
+      const lp = this.proj(WORLD.lampX, WORLD.lampY, WORLD.lampZ);
+      for (let i = 0; i < 6; i++) {
+        const ang = (Math.PI * 2 * i) / 6 + this.timeSec * 12;
+        const r1 = 18 * s;
+        const r2 = (38 + Math.random() * 28) * s;
+        g.moveTo(lp.sx + Math.cos(ang) * r1, lp.sy + Math.sin(ang) * r1)
+          .lineTo(lp.sx + Math.cos(ang) * r2, lp.sy + Math.sin(ang) * r2)
+          .stroke({ color: PALETTE.acidYellow, width: 3.5 * s, alpha: this.sparkFlash });
+      }
+    }
+
+    // Wind streaks when strong wind is present
+    if (Math.abs(env.windSpeed) >= 1.2) {
+      const dir = Math.sign(env.windSpeed);
+      const count = Math.min(8, Math.round(Math.abs(env.windSpeed) * 2));
+      for (let i = 0; i < count; i++) {
+        const phase = ((this.timeSec * 1.4 + i * 0.37) % 1);
+        const z = -0.8 + phase * 1.6 * (dir > 0 ? 1 : -1);
+        const x = 0.6 + ((i * 0.71) % 2.8);
+        const y = 0.55 + ((i * 0.53) % 1.45);
+        const a = this.proj(x, y, z);
+        const b = this.proj(x, y, z + 0.25 * dir);
+        g.moveTo(a.sx, a.sy).lineTo(b.sx, b.sy)
+          .stroke({ color: 0xffffff, width: 2 * s, alpha: 0.4 });
+      }
+    }
+
+    // Frost vignette when cold / freezing (GDD L54)
+    if (env.temperature <= 0) {
+      g.rect(0, 0, this.viewW, this.viewH)
+        .stroke({ color: 0xd0ebff, width: 24, alpha: 0.42 });
+    } else if (env.temperature <= 14) {
+      g.rect(0, 0, this.viewW, this.viewH)
+        .stroke({ color: 0xe7f5ff, width: 12, alpha: 0.26 });
+    }
+  }
+}
