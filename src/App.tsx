@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { GameEngine } from './game/GameEngine';
 import { generateLevel } from './game/random';
 import { useGameStore } from './store/useGameStore';
@@ -8,10 +8,12 @@ import { StartOverlay } from './components/StartOverlay';
 import { GameOverModal } from './components/GameOverModal';
 import { LeaderboardModal } from './components/LeaderboardModal';
 import { InputModeModal } from './components/InputModeModal';
+import { LevelBriefingModal } from './components/LevelBriefingModal';
 
 export function App() {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const engineRef = useRef<GameEngine | null>(null);
+  const [showBriefing, setShowBriefing] = useState(false);
 
   const hud = useGameStore((s) => s.hud);
   const records = useGameStore((s) => s.records);
@@ -56,20 +58,22 @@ export function App() {
         onOpenInputModal={() => setShowInputModal(true)}
       />
 
-      {/* Bottom Dual Controls (adaptive to inputMode) */}
-      <Controls
-        phase={hud.phase}
-        inputMode={inputMode}
-        pitchDeg={hud.playerPitchDeg}
-        yawDeg={hud.playerYawDeg}
-        isMorningWood={hud.isMorningWood}
-        onBeginFiring={() => engineRef.current?.beginFiring()}
-        onMoveChange={(mx, mz) => engineRef.current?.setVirtualMove(mx, mz)}
-        onAimChange={(p, y, fromTouch) =>
-          engineRef.current?.setAimPitchYaw(p, y, fromTouch)
-        }
-        onAimRelease={() => engineRef.current?.releaseTouchAim()}
-      />
+      {/* Bottom Dual Controls (hidden while briefing modal is open) */}
+      {!showBriefing && (
+        <Controls
+          phase={hud.phase}
+          inputMode={inputMode}
+          pitchDeg={hud.playerPitchDeg}
+          yawDeg={hud.playerYawDeg}
+          isMorningWood={hud.isMorningWood}
+          onBeginFiring={() => engineRef.current?.beginFiring()}
+          onMoveChange={(mx, mz) => engineRef.current?.setVirtualMove(mx, mz)}
+          onAimChange={(p, y, fromTouch) =>
+            engineRef.current?.setAimPitchYaw(p, y, fromTouch)
+          }
+          onAimRelease={() => engineRef.current?.releaseTouchAim()}
+        />
+      )}
 
       {/* Title Screen */}
       {hud.phase === 'title' && (
@@ -78,7 +82,10 @@ export function App() {
           seed={hud.seed}
           env={hud.env}
           bestScore={bestScore}
-          onStart={() => engineRef.current?.startGame()}
+          onStart={() => {
+            engineRef.current?.startGame();
+            setShowBriefing(true);
+          }}
           onRandomize={() => {
             const next = generateLevel(hud.levelId);
             engineRef.current?.setLevelPreview(next);
@@ -87,12 +94,28 @@ export function App() {
         />
       )}
 
+      {/* Pre-level Negative Effects Briefing Modal */}
+      {hud.phase === 'aiming' && showBriefing && (
+        <LevelBriefingModal
+          levelId={hud.levelId}
+          seed={hud.seed}
+          env={hud.env}
+          onConfirm={() => setShowBriefing(false)}
+        />
+      )}
+
       {/* Result / Game Over Modal */}
       {(hud.phase === 'gameover' || hud.phase === 'cleared') && (
         <GameOverModal
           hud={hud}
-          onRetry={() => engineRef.current?.retrySameLevel()}
-          onNext={() => engineRef.current?.nextRandomLevel()}
+          onRetry={() => {
+            setShowBriefing(false);
+            engineRef.current?.retrySameLevel();
+          }}
+          onNext={() => {
+            engineRef.current?.nextRandomLevel();
+            setShowBriefing(true);
+          }}
           onOpenLeaderboard={() => setShowLeaderboard(true)}
         />
       )}
@@ -105,6 +128,7 @@ export function App() {
           onReplaySeed={(levelId, seed) => {
             setShowLeaderboard(false);
             engineRef.current?.replaySeed(levelId, seed);
+            setShowBriefing(true);
           }}
           onClear={clearAllRecords}
         />

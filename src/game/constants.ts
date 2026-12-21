@@ -143,12 +143,40 @@ export const PLANETS: Record<PlanetId, PlanetPreset> = {
   },
 };
 
-export const TRAIT_META: Record<TraitId, { label: string; short: string; color: string }> = {
-  MORNING_WOOD: { label: '晨勃强制高压', short: '晨勃高压', color: '#FF5E3A' },
-  BIFURCATION: { label: '双重分叉水流', short: '双重分叉', color: '#F59F00' },
-  DRUNK_SWAY: { label: '醉酒摇晃步态', short: '醉酒摇晃', color: '#7950F2' },
-  STRONG_WIND: { label: '强侧风干扰', short: '侧风干扰', color: '#228BE6' },
-  SEAT_DOWN: { label: '马桶圈放下(窄靶)', short: '马桶圈放下', color: '#E8590C' },
+export const TRAIT_META: Record<
+  TraitId,
+  { label: string; short: string; color: string; desc: string }
+> = {
+  MORNING_WOOD: {
+    label: '晨勃强制高压',
+    short: '晨勃高压',
+    color: '#FF5E3A',
+    desc: '角度会被持续向上拉扯，水压猛增更容易滋高',
+  },
+  BIFURCATION: {
+    label: '双重分叉水流',
+    short: '双重分叉',
+    color: '#F59F00',
+    desc: '水流分裂成两股岔开，需要找准站位同时兜住',
+  },
+  DRUNK_SWAY: {
+    label: '醉酒摇晃步态',
+    short: '醉酒摇晃',
+    color: '#7950F2',
+    desc: '身体左右摇摆漂移，瞄准角度也会持续晃动',
+  },
+  STRONG_WIND: {
+    label: '强侧风干扰',
+    short: '侧风干扰',
+    color: '#228BE6',
+    desc: '横向强风会吹偏抛物线落点，记得提前补偿',
+  },
+  SEAT_DOWN: {
+    label: '马桶圈放下(窄靶)',
+    short: '马桶圈放下',
+    color: '#E8590C',
+    desc: '有效落水口变窄，更容易滋到马桶圈扣洁净度',
+  },
 };
 
 export const GAME_OVER_META: Record<GameOverReason, GameOverInfo> = {

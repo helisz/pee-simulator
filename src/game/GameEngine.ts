@@ -224,8 +224,8 @@ export class GameEngine {
         this.bowlMaskSprite,
         this.toiletWaterLayer,
         this.charGraphics,
-        this.charSprite,
         this.handSprite,
+        this.charSprite,
         this.streamGraphics,
         this.toiletFrontGraphics,
         this.fxGraphics,
@@ -1517,6 +1517,21 @@ export class GameEngine {
         this.phase === 'gameover' && this.gameOverReason === 'SLIP_AND_FALL';
       const isMorningWood = env.traits.includes('MORNING_WOOD');
       const isElder = env.age >= 65;
+
+      // Draw hand behind character body
+      if (!isSlipping) {
+        const hImg = this.fallbackImages.flashlightHand;
+        const pivot = this.getFlashlightPivotWorldPos();
+        const pivotPt = this.proj(pivot.x, pivot.y, pivot.z);
+        const hW = 58 * s;
+        const hH = hW * (hImg.height / Math.max(1, hImg.width));
+        ctx.save();
+        ctx.translate(pivotPt.sx, pivotPt.sy);
+        ctx.rotate((-this.actualPitchDeg * Math.PI) / 180);
+        ctx.drawImage(hImg, -hW * 0.14, -hH * 0.42, hW, hH);
+        ctx.restore();
+      }
+
       const cImg = isSlipping
         ? this.fallbackImages.charSlip
         : isElder
@@ -1530,19 +1545,6 @@ export class GameEngine {
       if (isMorningWood && !isSlipping) ctx.rotate(-0.06);
       ctx.drawImage(cImg, -cW * 0.5, -cH * anchorY, cW, cH);
       ctx.restore();
-
-      if (!isSlipping) {
-        const hImg = this.fallbackImages.flashlightHand;
-        const pivot = this.getFlashlightPivotWorldPos();
-        const pivotPt = this.proj(pivot.x, pivot.y, pivot.z);
-        const hW = 58 * s;
-        const hH = hW * (hImg.height / Math.max(1, hImg.width));
-        ctx.save();
-        ctx.translate(pivotPt.sx, pivotPt.sy);
-        ctx.rotate((-this.actualPitchDeg * Math.PI) / 180);
-        ctx.drawImage(hImg, -hW * 0.14, -hH * 0.42, hW, hH);
-        ctx.restore();
-      }
     } else {
       ctx.fillStyle = hex(PALETTE.navyDenim);
       ctx.fillRect(px - 20 * s, py - 110 * s, 40 * s, 102 * s);

@@ -335,8 +335,8 @@ export function HUD({
         </div>
       )}
 
-      {/* Status Alert Tags during playing */}
-      {hud.phase === 'playing' && (
+      {/* Status Alert Tags during aiming AND playing */}
+      {(hud.phase === 'aiming' || hud.phase === 'playing') && (
         <div className="flex flex-wrap items-center justify-center gap-1.5">
           {hud.isOldLegend ? (
             <div className="animate-alert-shake inline-flex items-center gap-1 border-2 border-[#2B3A42] bg-[#FFE800] px-2.5 py-0.5 text-xs font-black text-[#2B3A42] shadow-[2px_2px_0_#2B3A42]">
