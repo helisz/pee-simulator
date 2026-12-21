@@ -58,6 +58,7 @@ export class GameEngine {
 
   // Pixi layers
   private worldLayer = new Container();
+  private bgSprite = new Sprite();
   private bgGraphics = new Graphics();
   private decalGraphics = new Graphics();
   private iceDecalLayer = new Container();
@@ -204,7 +205,9 @@ export class GameEngine {
       this.handSprite.anchor.set(0.14, 0.42);
       this.handSprite.visible = false;
 
+      this.bgSprite.visible = false;
       this.worldLayer.addChild(
+        this.bgSprite,
         this.bgGraphics,
         this.decalGraphics,
         this.iceDecalLayer,
@@ -1608,25 +1611,61 @@ export class GameEngine {
     const planet = PLANETS[env.planet];
     const s = this.renderScale;
 
-    // Room back wall
+    if (this.app) {
+      this.app.renderer.background.color = planet.bgCss;
+    }
+
+    // Use AI-generated Mars research base bathroom interior when on Mars
+    if (env.planet === 'Mars' && this.textures?.bgMars) {
+      const tex = this.textures.bgMars;
+      this.bgSprite.texture = tex;
+      this.bgSprite.visible = true;
+      const scale = Math.max(
+        this.viewW / Math.max(1, tex.width),
+        this.viewH / Math.max(1, tex.height)
+      );
+      this.bgSprite.scale.set(scale);
+      this.bgSprite.x = (this.viewW - tex.width * scale) * 0.5;
+      this.bgSprite.y = (this.viewH - tex.height * scale) * 0.5;
+
+      // Subtle floor distance guide line so player still reads sweet spot cleanly
+      const guideA = this.proj(WORLD.floorMinX, 0.005, 0);
+      const guideB = this.proj(WORLD.floorMaxX, 0.005, 0);
+      g.beginPath()
+        .moveTo(guideA.sx, guideA.sy)
+        .lineTo(guideB.sx, guideB.sy)
+        .stroke({ color: 0xffffff, width: 2.5 * s, alpha: 0.45 });
+      return;
+    }
+
+    this.bgSprite.visible = false;
+
+    // Room back wall with cohesive planet-matched color palette
     const wTL = this.proj(-0.15, WORLD.ceilingY + 0.1, -1.05);
     const wTR = this.proj(4.15, WORLD.ceilingY + 0.1, -1.05);
     const wBR = this.proj(4.15, 0, -1.05);
     const wBL = this.proj(-0.15, 0, -1.05);
 
-    g.poly([wTL.sx, wTL.sy, wTR.sx, wTR.sy, wBR.sx, wBR.sy, wBL.sx, wBL.sy])
-      .fill({ color: PALETTE.mintWall });
+    g.beginPath()
+      .poly([wTL.sx, wTL.sy, wTR.sx, wTR.sy, wBR.sx, wBR.sy, wBL.sx, wBL.sy])
+      .fill({ color: planet.wallColor });
 
     // Subtle tile lines on back wall
     for (let x = 0.25; x <= 4.0; x += 0.5) {
       const a = this.proj(x, 0, -1.05);
       const b = this.proj(x, WORLD.ceilingY, -1.05);
-      g.moveTo(a.sx, a.sy).lineTo(b.sx, b.sy).stroke({ color: PALETTE.tileLine, width: 1.5, alpha: 0.45 });
+      g.beginPath()
+        .moveTo(a.sx, a.sy)
+        .lineTo(b.sx, b.sy)
+        .stroke({ color: planet.tileLineColor, width: 1.5, alpha: 0.45 });
     }
     for (let y = 0.4; y <= WORLD.ceilingY; y += 0.45) {
       const a = this.proj(-0.15, y, -1.05);
       const b = this.proj(4.15, y, -1.05);
-      g.moveTo(a.sx, a.sy).lineTo(b.sx, b.sy).stroke({ color: PALETTE.tileLine, width: 1.5, alpha: 0.45 });
+      g.beginPath()
+        .moveTo(a.sx, a.sy)
+        .lineTo(b.sx, b.sy)
+        .stroke({ color: planet.tileLineColor, width: 1.5, alpha: 0.45 });
     }
 
     // Window showing planet environment outside
@@ -1635,63 +1674,85 @@ export class GameEngine {
     const winBR = this.proj(2.15, 1.24, -1.05);
     const winBL = this.proj(0.85, 1.24, -1.05);
 
-    g.poly([winTL.sx, winTL.sy, winTR.sx, winTR.sy, winBR.sx, winBR.sy, winBL.sx, winBL.sy])
+    g.beginPath()
+      .poly([winTL.sx, winTL.sy, winTR.sx, winTR.sy, winBR.sx, winBR.sy, winBL.sx, winBL.sy])
       .fill({ color: planet.skyTop })
       .stroke({ color: PALETTE.navyDenim, width: 3 * s });
 
     // Lower sky band & planet horizon
     const midL = this.proj(0.85, 1.58, -1.05);
     const midR = this.proj(2.15, 1.58, -1.05);
-    g.poly([midL.sx, midL.sy, midR.sx, midR.sy, winBR.sx, winBR.sy, winBL.sx, winBL.sy])
+    g.beginPath()
+      .poly([midL.sx, midL.sy, midR.sx, midR.sy, winBR.sx, winBR.sy, winBL.sx, winBL.sy])
       .fill({ color: planet.skyBottom, alpha: 0.72 });
 
-    // Planet-specific window detail
+    // Planet-specific horizon & sky details
     const hL = this.proj(0.85, 1.40, -1.05);
     const hM = this.proj(1.45, 1.52, -1.05);
     const hR = this.proj(2.15, 1.38, -1.05);
-    g.poly([hL.sx, hL.sy, hM.sx, hM.sy, hR.sx, hR.sy, winBR.sx, winBR.sy, winBL.sx, winBL.sy])
+    g.beginPath()
+      .poly([hL.sx, hL.sy, hM.sx, hM.sy, hR.sx, hR.sy, winBR.sx, winBR.sy, winBL.sx, winBL.sy])
       .fill({ color: planet.horizonColor });
 
-    if (env.planet === 'Moon' || env.planet === 'Asteroid') {
+    if (env.planet === 'Moon') {
       const starPositions = [
-        [1.05, 1.88],
-        [1.32, 1.76],
-        [1.68, 1.91],
-        [1.95, 1.80],
-        [1.52, 1.70],
+        [1.05, 1.88], [1.32, 1.76], [1.68, 1.91], [1.95, 1.80], [1.52, 1.70],
       ];
       for (const [sx, sy] of starPositions) {
         const pt = this.proj(sx, sy, -1.05);
-        g.circle(pt.sx, pt.sy, 2.2 * s).fill({ color: 0xffffff, alpha: 0.9 });
+        g.beginPath().circle(pt.sx, pt.sy, 2.2 * s).fill({ color: 0xffffff, alpha: 0.9 });
       }
+      // Small glowing blue Earth visible from lunar outpost window
+      const earth = this.proj(1.86, 1.82, -1.05);
+      g.beginPath().circle(earth.sx, earth.sy, 16 * s).fill({ color: 0x4dabf7 });
+      g.beginPath().circle(earth.sx - 4 * s, earth.sy - 2 * s, 6 * s).fill({ color: 0x69db7c, alpha: 0.85 });
+    } else if (env.planet === 'Asteroid') {
+      const starPositions = [
+        [1.05, 1.88], [1.32, 1.76], [1.68, 1.91], [1.95, 1.80], [1.22, 1.66], [1.80, 1.68],
+      ];
+      for (const [sx, sy] of starPositions) {
+        const pt = this.proj(sx, sy, -1.05);
+        g.beginPath().circle(pt.sx, pt.sy, 2.2 * s).fill({ color: 0xffffff, alpha: 0.92 });
+      }
+      const rock = this.proj(1.32, 1.78, -1.05);
+      g.beginPath().circle(rock.sx, rock.sy, 11 * s).fill({ color: 0x868e96 }).stroke({ color: PALETTE.navyDenim, width: 1.5 * s });
     } else if (env.planet === 'Jupiter') {
-      const band1L = this.proj(0.85, 1.78, -1.05);
-      const band1R = this.proj(2.15, 1.78, -1.05);
-      g.moveTo(band1L.sx, band1L.sy).lineTo(band1R.sx, band1R.sy)
-        .stroke({ color: 0xe9c46a, width: 7 * s, alpha: 0.55 });
+      const band1L = this.proj(0.85, 1.84, -1.05);
+      const band1R = this.proj(2.15, 1.84, -1.05);
+      const band2L = this.proj(0.85, 1.66, -1.05);
+      const band2R = this.proj(2.15, 1.66, -1.05);
+      g.beginPath().moveTo(band1L.sx, band1L.sy).lineTo(band1R.sx, band1R.sy)
+        .stroke({ color: 0xe9c46a, width: 8 * s, alpha: 0.6 });
+      g.beginPath().moveTo(band2L.sx, band2L.sy).lineTo(band2R.sx, band2R.sy)
+        .stroke({ color: 0xc26d38, width: 6 * s, alpha: 0.5 });
+      const spot = this.proj(1.75, 1.66, -1.05);
+      g.beginPath().ellipse(spot.sx, spot.sy, 16 * s, 9 * s).fill({ color: 0xd9683d, alpha: 0.8 });
     } else if (env.planet === 'Earth') {
       const sun = this.proj(1.88, 1.82, -1.05);
-      g.circle(sun.sx, sun.sy, 14 * s).fill({ color: 0xffe885, alpha: 0.92 });
+      g.beginPath().circle(sun.sx, sun.sy, 14 * s).fill({ color: 0xffe885, alpha: 0.92 });
+      const cloud = this.proj(1.18, 1.78, -1.05);
+      g.beginPath().ellipse(cloud.sx, cloud.sy, 18 * s, 8 * s).fill({ color: 0xffffff, alpha: 0.85 });
     }
 
     // Window cross mullions
     const mTop = this.proj(1.5, 2.02, -1.05);
     const mBot = this.proj(1.5, 1.24, -1.05);
-    g.moveTo(mTop.sx, mTop.sy).lineTo(mBot.sx, mBot.sy)
+    g.beginPath().moveTo(mTop.sx, mTop.sy).lineTo(mBot.sx, mBot.sy)
       .stroke({ color: PALETTE.ceramicWhite, width: 3.5 * s });
-    g.moveTo(midL.sx, midL.sy).lineTo(midR.sx, midR.sy)
+    g.beginPath().moveTo(midL.sx, midL.sy).lineTo(midR.sx, midR.sy)
       .stroke({ color: PALETTE.ceramicWhite, width: 3 * s });
 
-    // Oblique floor slab
+    // Oblique floor slab with cohesive planet palette
     const fTL = this.proj(-0.15, 0, -1.05);
     const fTR = this.proj(4.15, 0, -1.05);
     const fBR = this.proj(4.15, 0, 1.05);
     const fBL = this.proj(-0.15, 0, 1.05);
-    g.poly([fTL.sx, fTL.sy, fTR.sx, fTR.sy, fBR.sx, fBR.sy, fBL.sx, fBL.sy])
-      .fill({ color: PALETTE.mintTile })
+    g.beginPath()
+      .poly([fTL.sx, fTL.sy, fTR.sx, fTR.sy, fBR.sx, fBR.sy, fBL.sx, fBL.sy])
+      .fill({ color: planet.floorColor })
       .stroke({ color: PALETTE.navyDenim, width: 3 * s });
 
-    // Diagonal / checkerboard mint tiles for spatial distance reading
+    // Diagonal / checkerboard tiles matching planet tone
     const stepX = 0.45;
     const stepZ = 0.42;
     let ix = 0;
@@ -1705,8 +1766,9 @@ export class GameEngine {
           const p2 = this.proj(x2, 0, z);
           const p3 = this.proj(x2, 0, z2);
           const p4 = this.proj(x, 0, z2);
-          g.poly([p1.sx, p1.sy, p2.sx, p2.sy, p3.sx, p3.sy, p4.sx, p4.sy])
-            .fill({ color: PALETTE.mintTileAlt, alpha: 0.65 });
+          g.beginPath()
+            .poly([p1.sx, p1.sy, p2.sx, p2.sy, p3.sx, p3.sy, p4.sx, p4.sy])
+            .fill({ color: planet.floorAltColor, alpha: 0.7 });
         }
         iz++;
       }

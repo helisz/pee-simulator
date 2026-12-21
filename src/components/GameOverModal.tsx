@@ -1,6 +1,7 @@
 import { RotateCcw, ArrowRight, Trophy, AlertOctagon, CheckCircle2 } from 'lucide-react';
 import type { HudSnapshot } from '../types/game';
 import { IncidentMap } from './IncidentMap';
+import { PaperPins } from './PaperPins';
 
 interface GameOverModalProps {
   hud: HudSnapshot;
@@ -19,19 +20,25 @@ export function GameOverModal({
   const info = hud.gameOver;
 
   return (
-    <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#2B3A42]/45 p-4 backdrop-blur-[3px]">
-      <div className="hud-card flex w-full max-w-md flex-col gap-4 rounded-3xl p-5 sm:p-6">
-        {/* Header */}
-        <div className="flex flex-col items-center gap-1 text-center">
+    <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#2B3A42]/50 p-3 backdrop-blur-[2px] sm:p-4">
+      <div className="paper-sheet flex w-full max-w-lg flex-col gap-3.5 p-5 sm:gap-4 sm:p-6">
+        <PaperPins size="md" color={isCleared ? '#FFD43B' : '#FF5E3A'} />
+
+        {/* Dramatic Poster Header Band emphasizing large top title */}
+        <div
+          className={`flex flex-col items-center gap-1 border-2 border-[#2B3A42] px-4 py-3 text-center sm:py-4 ${
+            isCleared ? 'bg-[#FFD43B]' : 'bg-[#FF5E3A]'
+          }`}
+        >
           <div
-            className={`inline-flex items-center gap-1.5 rounded-full border-2 border-[#2B3A42] px-3 py-0.5 text-xs font-black ${
-              isCleared ? 'bg-[#FFD43B] text-[#2B3A42]' : 'bg-[#FF5E3A] text-white'
+            className={`inline-flex items-center gap-1.5 border border-[#2B3A42] px-2.5 py-0.5 text-[11px] font-black tracking-widest uppercase ${
+              isCleared ? 'bg-[#FFFDF7] text-[#2B3A42]' : 'bg-[#2B3A42] text-[#FFE800]'
             }`}
           >
             {isCleared ? (
               <>
                 <CheckCircle2 className="h-3.5 w-3.5" />
-                顺利清空 · 完美收工
+                MISSION CLEAR
               </>
             ) : (
               <>
@@ -40,53 +47,77 @@ export function GameOverModal({
               </>
             )}
           </div>
-          <h2 className="text-2xl font-black text-[#2B3A42] sm:text-3xl">
+
+          <h2
+            className="animate-title-stamp text-4xl font-black tracking-tight sm:text-5xl"
+            style={{
+              color: isCleared ? '#2B3A42' : '#FFFDF7',
+              textShadow: isCleared
+                ? '3px 3px 0 rgba(255,253,247,0.85)'
+                : '3px 3px 0 #2B3A42',
+            }}
+          >
             {isCleared ? '黄金射手' : info?.title ?? '挑战失败'}
           </h2>
-          <p className="text-xs font-semibold text-[#435763]">
+
+          <p
+            className={`max-w-sm text-xs font-bold leading-snug sm:text-[13px] ${
+              isCleared ? 'text-[#2B3A42]' : 'text-[#FFFDF7]'
+            }`}
+          >
             {isCleared
-              ? `膀胱已排空，最终命中率 ${hud.accuracy}%，卫生间洁净度保留 ${hud.cleanliness}%。`
+              ? `膀胱已排空 · 最终命中率 ${hud.accuracy}% · 洁净度保留 ${hud.cleanliness}%`
               : info?.subtitle}
           </p>
         </div>
 
-        {/* Stats Grid */}
+        {/* Crisp Paper Stats Strip */}
         <div className="grid grid-cols-5 gap-1.5 text-center">
-          <div className="rounded-xl border-2 border-[#2B3A42] bg-[#FFD43B]/35 py-2">
-            <div className="text-base font-black italic text-[#2B3A42]">
+          <div className="border-2 border-[#2B3A42] bg-[#FFD43B]/45 py-2">
+            <div className="text-lg font-black italic leading-none text-[#2B3A42]">
               {hud.maxStyleRank === 'NONE' ? '-' : hud.maxStyleRank}
             </div>
-            <div className="text-[10px] font-bold text-[#435763]">最高评级</div>
+            <div className="mt-1 text-[10px] font-bold text-[#435763]">最高评级</div>
           </div>
-          <div className="rounded-xl border-2 border-[#2B3A42] bg-[#F4FAF7] py-2">
-            <div className="text-base font-black tabular-nums">{hud.score}</div>
-            <div className="text-[10px] font-bold text-[#435763]">得分</div>
+          <div className="border-2 border-[#2B3A42] bg-[#F4F1E6] py-2">
+            <div className="text-base font-black leading-none tabular-nums">
+              {hud.score}
+            </div>
+            <div className="mt-1 text-[10px] font-bold text-[#435763]">得分</div>
           </div>
-          <div className="rounded-xl border-2 border-[#2B3A42] bg-[#F4FAF7] py-2">
-            <div className="text-base font-black tabular-nums">{hud.accuracy}%</div>
-            <div className="text-[10px] font-bold text-[#435763]">命中率</div>
+          <div className="border-2 border-[#2B3A42] bg-[#F4F1E6] py-2">
+            <div className="text-base font-black leading-none tabular-nums">
+              {hud.accuracy}%
+            </div>
+            <div className="mt-1 text-[10px] font-bold text-[#435763]">命中率</div>
           </div>
-          <div className="rounded-xl border-2 border-[#2B3A42] bg-[#F4FAF7] py-2">
-            <div className="text-base font-black tabular-nums">x{hud.maxCombo}</div>
-            <div className="text-[10px] font-bold text-[#435763]">最高连击</div>
+          <div className="border-2 border-[#2B3A42] bg-[#F4F1E6] py-2">
+            <div className="text-base font-black leading-none tabular-nums">
+              x{hud.maxCombo}
+            </div>
+            <div className="mt-1 text-[10px] font-bold text-[#435763]">最高连击</div>
           </div>
-          <div className="rounded-xl border-2 border-[#2B3A42] bg-[#F4FAF7] py-2">
-            <div className="text-base font-black tabular-nums">{hud.cleanliness}%</div>
-            <div className="text-[10px] font-bold text-[#435763]">洁净度</div>
+          <div className="border-2 border-[#2B3A42] bg-[#F4F1E6] py-2">
+            <div className="text-base font-black leading-none tabular-nums">
+              {hud.cleanliness}%
+            </div>
+            <div className="mt-1 text-[10px] font-bold text-[#435763]">洁净度</div>
           </div>
         </div>
 
         {/* Procedural Top-Down Incident Map */}
-        <IncidentMap incident={hud.incident} />
+        <div className="border-2 border-[#2B3A42] bg-[#F4F1E6]/70 p-2">
+          <IncidentMap incident={hud.incident} />
+        </div>
 
-        {/* Buttons (GDD L263: Retry Same Seed + Next Random Level) */}
+        {/* Actions */}
         <div className="flex flex-col gap-2">
           <div className="grid grid-cols-2 gap-2.5">
             <button
               id="btn-retry-level"
               type="button"
               onClick={onRetry}
-              className="btn-secondary flex items-center justify-center gap-1.5 rounded-2xl py-3 text-sm font-black"
+              className="btn-secondary flex items-center justify-center gap-1.5 py-2.5 text-sm font-black"
             >
               <RotateCcw className="h-4 w-4" />
               重挑战本关
@@ -95,7 +126,7 @@ export function GameOverModal({
               id="btn-next-level"
               type="button"
               onClick={onNext}
-              className="btn-primary flex items-center justify-center gap-1.5 rounded-2xl py-3 text-sm font-black"
+              className="btn-primary flex items-center justify-center gap-1.5 py-2.5 text-sm font-black"
             >
               直接下一关
               <ArrowRight className="h-4 w-4" />
@@ -104,10 +135,10 @@ export function GameOverModal({
           <button
             type="button"
             onClick={onOpenLeaderboard}
-            className="flex items-center justify-center gap-1 rounded-xl py-1.5 text-xs font-bold text-[#435763] hover:text-[#2B3A42]"
+            className="flex items-center justify-center gap-1 py-1 text-xs font-bold text-[#435763] underline-offset-2 hover:text-[#2B3A42] hover:underline"
           >
             <Trophy className="h-3.5 w-3.5" />
-            查看历史快照榜单 (种子: {hud.seed})
+            查看历史快照榜单（种子：{hud.seed}）
           </button>
         </div>
       </div>

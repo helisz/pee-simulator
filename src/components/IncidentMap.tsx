@@ -43,7 +43,7 @@ export function IncidentMap({ incident }: IncidentMapProps) {
 
       <svg
         viewBox={`0 0 ${width} ${height}`}
-        className="w-full overflow-hidden rounded-xl border-2 border-[#2B3A42] bg-[#C1E3D6]"
+        className="w-full overflow-hidden border-2 border-[#2B3A42] bg-[#C1E3D6]"
       >
         {/* Floor tile grid */}
         {Array.from({ length: 8 }).map((_, i) => (

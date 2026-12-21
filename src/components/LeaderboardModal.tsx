@@ -1,6 +1,7 @@
 import { X, Trash2, Play } from 'lucide-react';
 import type { LevelRecord } from '../types/game';
 import { GAME_OVER_META, PLANETS } from '../game/constants';
+import { PaperPins } from './PaperPins';
 
 interface LeaderboardModalProps {
   records: LevelRecord[];
@@ -16,16 +17,18 @@ export function LeaderboardModal({
   onClear,
 }: LeaderboardModalProps) {
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-[#2B3A42]/45 p-4 backdrop-blur-[3px]">
-      <div className="hud-card flex max-h-[82vh] w-full max-w-lg flex-col gap-3 rounded-3xl p-5">
-        <div className="flex items-center justify-between">
+    <div className="fixed inset-0 z-40 flex items-center justify-center bg-[#2B3A42]/50 p-4 backdrop-blur-[2px]">
+      <div className="paper-sheet flex max-h-[82vh] w-full max-w-lg flex-col gap-3 p-5">
+        <PaperPins size="md" color="#94a3b8" />
+
+        <div className="flex items-center justify-between border-b-2 border-[#2B3A42] pb-2.5">
           <h2 className="text-lg font-black text-[#2B3A42]">本地历史快照榜单</h2>
           <div className="flex items-center gap-2">
             {records.length > 0 && (
               <button
                 type="button"
                 onClick={onClear}
-                className="inline-flex items-center gap-1 rounded-lg border border-[#2B3A42]/30 bg-white px-2 py-1 text-xs font-bold text-[#FF5E3A] hover:bg-[#FFF5F5]"
+                className="inline-flex items-center gap-1 border-2 border-[#2B3A42] bg-[#FFFDF7] px-2 py-1 text-xs font-bold text-[#FF5E3A] hover:bg-[#FFF5F5]"
               >
                 <Trash2 className="h-3.5 w-3.5" />
                 清空
@@ -35,7 +38,7 @@ export function LeaderboardModal({
               id="btn-close-leaderboard"
               type="button"
               onClick={onClose}
-              className="flex h-8 w-8 items-center justify-center rounded-xl border-2 border-[#2B3A42] bg-white hover:bg-[#F4FAF7]"
+              className="flex h-8 w-8 items-center justify-center border-2 border-[#2B3A42] bg-[#FFFDF7] hover:bg-[#F4F1E6]"
             >
               <X className="h-4 w-4" />
             </button>
@@ -59,16 +62,16 @@ export function LeaderboardModal({
                 return (
                   <div
                     key={`${rec.seed}-${rec.achievedAt}-${idx}`}
-                    className="flex items-center justify-between gap-2 rounded-2xl border-2 border-[#2B3A42]/80 bg-[#F4FAF7] px-3 py-2"
+                    className="flex items-center justify-between gap-2 border-2 border-[#2B3A42] bg-[#F4F1E6] px-3 py-2"
                   >
                     <div className="flex min-w-0 items-center gap-2.5">
-                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 border-[#2B3A42] bg-[#FFD43B] text-xs font-black">
+                      <span className="flex h-7 w-7 shrink-0 items-center justify-center border-2 border-[#2B3A42] bg-[#FFD43B] text-xs font-black">
                         {idx + 1}
                       </span>
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5 text-sm font-black">
                           <span className="tabular-nums">{rec.highScore} 分</span>
-                          <span className="rounded bg-white px-1.5 py-0.5 text-[10px] font-bold text-[#435763] border border-[#2B3A42]/20">
+                          <span className="border border-[#2B3A42]/30 bg-[#FFFDF7] px-1.5 py-0.5 text-[10px] font-bold text-[#435763]">
                             {outcomeLabel}
                           </span>
                         </div>
@@ -80,7 +83,7 @@ export function LeaderboardModal({
                     <button
                       type="button"
                       onClick={() => onReplaySeed(rec.levelId, rec.seed)}
-                      className="btn-secondary inline-flex shrink-0 items-center gap-1 rounded-xl px-2.5 py-1.5 text-xs font-black"
+                      className="btn-secondary inline-flex shrink-0 items-center gap-1 px-2.5 py-1.5 text-xs font-black"
                     >
                       <Play className="h-3 w-3 fill-current" />
                       复刻

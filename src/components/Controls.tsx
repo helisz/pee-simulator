@@ -178,14 +178,14 @@ export function Controls({
             id="btn-begin-firing"
             type="button"
             onClick={onBeginFiring}
-            className="btn-primary pointer-events-auto flex flex-col items-center gap-1 rounded-3xl px-6 py-4 text-center shadow-lg"
+            className="btn-primary pointer-events-auto relative flex flex-col items-center gap-1 px-6 py-4 text-center"
           >
             <span className="flex items-center gap-2 text-lg font-black">
               <Play className="h-5 w-5 fill-current" />
               开始发射
             </span>
             {!isTouch && (
-              <span className="rounded-full bg-[#2B3A42] px-2.5 py-0.5 text-[11px] font-bold text-[#FFD43B]">
+              <span className="border border-[#2B3A42] bg-[#2B3A42] px-2.5 py-0.5 text-[11px] font-bold text-[#FFD43B]">
                 空格 Space
               </span>
             )}
@@ -195,12 +195,12 @@ export function Controls({
 
       {/* Bottom Compact Mode-Matched Pill & Live Angle Gauge */}
       <div className="pointer-events-none fixed inset-x-0 bottom-0 flex items-end justify-between p-3 sm:p-5">
-        <span className="rounded-full border border-[#2B3A42]/30 bg-white/80 px-3 py-1 text-[11px] font-bold text-[#2B3A42] shadow-sm backdrop-blur-sm">
+        <span className="border-2 border-[#2B3A42] bg-[#FFFDF7] px-3 py-1 text-[11px] font-bold text-[#2B3A42] shadow-[2px_2px_0_rgba(43,58,66,0.2)]">
           {isTouch ? '左屏拖动走位' : 'WASD 走位'}
         </span>
 
-        <div className="flex items-center gap-2.5 rounded-2xl border-2 border-[#2B3A42] bg-white/85 px-3 py-2 shadow-sm backdrop-blur-sm">
-          <div className="flex h-12 w-2.5 flex-col justify-end overflow-hidden rounded-full border border-[#2B3A42] bg-[#E8F1EE]">
+        <div className="hud-card flex items-center gap-2.5 px-3 py-2">
+          <div className="flex h-12 w-2.5 flex-col justify-end overflow-hidden border border-[#2B3A42] bg-[#F4F1E6]">
             <div
               className={`w-full transition-all duration-75 ${
                 isMorningWood ? 'bg-[#FF5E3A]' : 'bg-[#FFD43B]'

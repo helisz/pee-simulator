@@ -48,6 +48,11 @@ export interface PlanetPreset {
   accentColor: number;
   skyCss: string;
   tempRange: [number, number];
+  wallColor: number;
+  floorColor: number;
+  floorAltColor: number;
+  tileLineColor: number;
+  bgCss: string;
 }
 
 export const PLANETS: Record<PlanetId, PlanetPreset> = {
@@ -62,6 +67,11 @@ export const PLANETS: Record<PlanetId, PlanetPreset> = {
     accentColor: 0x52b788,
     skyCss: '#a8e0c9',
     tempRange: [12, 32],
+    wallColor: 0xdaf0e8,
+    floorColor: 0xc1e3d6,
+    floorAltColor: 0xb1d8c9,
+    tileLineColor: 0x99c6b6,
+    bgCss: '#e4f1ec',
   },
   Moon: {
     id: 'Moon',
@@ -74,6 +84,11 @@ export const PLANETS: Record<PlanetId, PlanetPreset> = {
     accentColor: 0xdbeafe,
     skyCss: '#2c3d52',
     tempRange: [-25, 4],
+    wallColor: 0xd9e4ef,
+    floorColor: 0xc2d1e0,
+    floorAltColor: 0xb1c3d5,
+    tileLineColor: 0x92a8be,
+    bgCss: '#d2deea',
   },
   Mars: {
     id: 'Mars',
@@ -86,6 +101,11 @@ export const PLANETS: Record<PlanetId, PlanetPreset> = {
     accentColor: 0xf4a261,
     skyCss: '#d97757',
     tempRange: [-18, 16],
+    wallColor: 0xf0d6c2,
+    floorColor: 0xe3bfa5,
+    floorAltColor: 0xd7ae92,
+    tileLineColor: 0xb88f74,
+    bgCss: '#e7c9b3',
   },
   Jupiter: {
     id: 'Jupiter',
@@ -98,6 +118,11 @@ export const PLANETS: Record<PlanetId, PlanetPreset> = {
     accentColor: 0xe9c46a,
     skyCss: '#d48c45',
     tempRange: [-15, 22],
+    wallColor: 0xf5e5cc,
+    floorColor: 0xe8cfb0,
+    floorAltColor: 0xdcbe98,
+    tileLineColor: 0xbe9d77,
+    bgCss: '#efe0c6',
   },
   Asteroid: {
     id: 'Asteroid',
@@ -110,6 +135,11 @@ export const PLANETS: Record<PlanetId, PlanetPreset> = {
     accentColor: 0xffe800,
     skyCss: '#1c2635',
     tempRange: [-25, -2],
+    wallColor: 0xc4d0dc,
+    floorColor: 0xaab9c7,
+    floorAltColor: 0x99aab9,
+    tileLineColor: 0x7a8d9e,
+    bgCss: '#bcc8d4',
   },
 };
 

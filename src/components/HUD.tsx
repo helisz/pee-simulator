@@ -11,9 +11,11 @@ import {
   Clock,
   Keyboard,
   Smartphone,
+  Github,
 } from 'lucide-react';
 import type { HudSnapshot, InputMode } from '../types/game';
 import { PLANETS, STYLE_RANKS, TRAIT_META } from '../game/constants';
+import { PaperPins } from './PaperPins';
 
 interface HUDProps {
   hud: HudSnapshot;
@@ -46,17 +48,18 @@ export function HUD({
     <div className="pointer-events-none fixed inset-x-0 top-0 z-20 flex flex-col gap-2 p-2.5 sm:p-4">
       {/* Main Top Bar */}
       <div className="flex items-start justify-between gap-2">
-        {/* Top-Left: Planet / Gravity / Env */}
-        <div className="hud-card pointer-events-auto flex flex-col gap-1 rounded-2xl px-3 py-2 text-xs sm:text-sm">
+        {/* Top-Left: Paper pinned Planet / Env Card */}
+        <div className="hud-card pointer-events-auto flex flex-col gap-1 px-3.5 py-2 text-xs sm:text-sm">
+          <PaperPins size="sm" color="#cbd5e1" />
           <div className="flex items-center gap-2 font-black tracking-tight">
             <span
-              className="inline-block h-2.5 w-2.5 rounded-full border border-[#2B3A42]"
+              className="inline-block h-2.5 w-2.5 border border-[#2B3A42]"
               style={{ backgroundColor: planet.skyCss }}
             />
             <span>
               {planet.name} ({planet.gravityG.toFixed(2)}g)
             </span>
-            <span className="rounded-md bg-[#E4F1EC] px-1.5 py-0.5 text-[11px] font-bold">
+            <span className="border border-[#2B3A42]/35 bg-[#F4F1E6] px-1.5 py-0.5 text-[10px] font-bold">
               L{hud.levelId} · {hud.seed}
             </span>
           </div>
@@ -81,14 +84,13 @@ export function HUD({
           </div>
         </div>
 
-        {/* Top-Center: Large Shaking Liquid Progress Bar (no percentages, no clutter) */}
+        {/* Top-Center: Large Sharp Shaking Liquid Bar (no percentages, no clutter) */}
         <div
           className={`hidden flex-col items-center gap-1.5 sm:flex ${
             isDraining ? 'animate-drain-shake' : ''
           }`}
         >
-          <div className="relative h-7 w-56 overflow-hidden rounded-full border-[3px] border-[#2B3A42] bg-[#E8F1EE]/95 shadow-[0_3px_0_rgba(43,58,66,0.18)] md:h-8 md:w-80">
-            {/* Liquid fill */}
+          <div className="relative h-7 w-56 overflow-hidden border-[3px] border-[#2B3A42] bg-[#FFFDF7] shadow-[3px_3px_0_rgba(43,58,66,0.22)] md:h-8 md:w-80">
             <div
               className="relative h-full transition-[width] duration-75"
               style={{
@@ -96,10 +98,7 @@ export function HUD({
                 background: liquidGradient,
               }}
             >
-              {/* Glossy top highlight strip */}
-              <div className="pointer-events-none absolute inset-x-0 top-1 h-1.5 rounded-full bg-white/45" />
-
-              {/* Glowing liquid meniscus at the right draining edge */}
+              <div className="pointer-events-none absolute inset-x-0 top-1 h-1.5 bg-white/45" />
               {volumePct > 1 && (
                 <div
                   className={`pointer-events-none absolute right-0 top-0 h-full w-4 ${
@@ -115,8 +114,7 @@ export function HUD({
             </div>
           </div>
 
-          {/* Minimal status indicator only when cleanliness is low */}
-          <div className="h-1.5 w-36 overflow-hidden rounded-full border border-[#2B3A42]/60 bg-white/75 md:w-44">
+          <div className="h-2 w-36 overflow-hidden border-2 border-[#2B3A42] bg-[#FFFDF7] md:w-44">
             <div
               className={`h-full transition-all duration-150 ${
                 hud.cleanliness < 35 ? 'bg-[#FF5E3A]' : 'bg-[#74C0FC]'
@@ -126,14 +124,15 @@ export function HUD({
           </div>
         </div>
 
-        {/* Top-Right: Score + Combo + Utility buttons */}
-        <div className="flex items-start gap-1.5 sm:gap-2">
-          <div className="hud-card flex flex-col items-end rounded-2xl px-3 py-1.5 sm:py-2">
+        {/* Top-Right: Score + InputMode + Leaderboard + Mute + GitHub */}
+        <div className="flex items-start gap-1.5">
+          <div className="hud-card flex flex-col items-end px-3 py-1.5 sm:py-2">
+            <PaperPins size="sm" color="#cbd5e1" />
             <div className="text-xs font-black tabular-nums sm:text-sm">
               {String(hud.score).padStart(5, '0')}
             </div>
             {hud.combo > 0 ? (
-              <span className="inline-flex items-center gap-0.5 text-[11px] font-bold text-[#D97706]">
+              <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-[#D97706]">
                 <Sparkles className="h-3 w-3" />
                 x{hud.combo}
               </span>
@@ -147,7 +146,7 @@ export function HUD({
             type="button"
             onClick={onOpenInputModal}
             aria-label="切换操作模式"
-            className="hud-card pointer-events-auto flex h-9 w-9 items-center justify-center rounded-xl transition hover:bg-white sm:h-10 sm:w-10"
+            className="hud-card pointer-events-auto flex h-9 w-9 items-center justify-center transition hover:bg-[#F4F1E6] sm:h-10 sm:w-10"
           >
             {inputMode === 'touch' ? (
               <Smartphone className="h-4 w-4 text-[#2B3A42]" />
@@ -161,7 +160,7 @@ export function HUD({
             type="button"
             onClick={onOpenLeaderboard}
             aria-label="查看排行榜"
-            className="hud-card pointer-events-auto flex h-9 w-9 items-center justify-center rounded-xl transition hover:bg-white sm:h-10 sm:w-10"
+            className="hud-card pointer-events-auto flex h-9 w-9 items-center justify-center transition hover:bg-[#F4F1E6] sm:h-10 sm:w-10"
           >
             <Trophy className="h-4 w-4 text-[#2B3A42]" />
           </button>
@@ -171,7 +170,7 @@ export function HUD({
             type="button"
             onClick={onToggleMute}
             aria-label={hud.muted ? '开启音效' : '静音'}
-            className="hud-card pointer-events-auto flex h-9 w-9 items-center justify-center rounded-xl transition hover:bg-white sm:h-10 sm:w-10"
+            className="hud-card pointer-events-auto flex h-9 w-9 items-center justify-center transition hover:bg-[#F4F1E6] sm:h-10 sm:w-10"
           >
             {hud.muted ? (
               <VolumeX className="h-4 w-4 text-[#FF5E3A]" />
@@ -179,17 +178,29 @@ export function HUD({
               <Volume2 className="h-4 w-4 text-[#2B3A42]" />
             )}
           </button>
+
+          <a
+            id="link-github"
+            href="https://github.com/helisz/pee-simulator"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="GitHub 仓库"
+            title="GitHub: helisz/pee-simulator"
+            className="hud-card pointer-events-auto flex h-9 w-9 items-center justify-center transition hover:bg-[#FFD43B] sm:h-10 sm:w-10"
+          >
+            <Github className="h-4 w-4 text-[#2B3A42]" />
+          </a>
         </div>
       </div>
 
-      {/* Mobile Large Liquid Progress Bar (no percentages) */}
+      {/* Mobile Large Liquid Progress Bar */}
       <div className={`sm:hidden ${isDraining ? 'animate-drain-shake' : ''}`}>
-        <div className="relative h-5 w-full overflow-hidden rounded-full border-2 border-[#2B3A42] bg-[#E8F1EE]/95 shadow-sm">
+        <div className="relative h-5 w-full overflow-hidden border-2 border-[#2B3A42] bg-[#FFFDF7]">
           <div
             className="relative h-full transition-[width] duration-75"
             style={{ width: `${volumePct}%`, background: liquidGradient }}
           >
-            <div className="pointer-events-none absolute inset-x-0 top-0.5 h-1 rounded-full bg-white/45" />
+            <div className="pointer-events-none absolute inset-x-0 top-0.5 h-1 bg-white/45" />
             {volumePct > 1 && (
               <div
                 className={`pointer-events-none absolute right-0 top-0 h-full w-3 ${
@@ -206,35 +217,35 @@ export function HUD({
         </div>
       </div>
 
-      {/* Minimal Distance Status Pill during aiming (no operation prose) */}
+      {/* Minimal Distance Tag during aiming */}
       {hud.phase === 'aiming' && (
         <div className="flex items-center justify-center">
           {hud.aimDistanceStatus === 'optimal' ? (
-            <span className="rounded-full border-2 border-[#2B3A42] bg-[#D3F9D8] px-3 py-0.5 text-xs font-black text-[#2B3A42] shadow-sm">
+            <span className="border-2 border-[#2B3A42] bg-[#D3F9D8] px-3 py-0.5 text-xs font-black text-[#2B3A42] shadow-[2px_2px_0_rgba(43,58,66,0.2)]">
               距离适中
             </span>
           ) : hud.aimDistanceStatus === 'too_close' ? (
-            <span className="animate-alert-shake rounded-full border-2 border-[#2B3A42] bg-[#FF5E3A] px-3 py-0.5 text-xs font-black text-white shadow-sm">
+            <span className="animate-alert-shake border-2 border-[#2B3A42] bg-[#FF5E3A] px-3 py-0.5 text-xs font-black text-white shadow-[2px_2px_0_#2B3A42]">
               太近了
             </span>
           ) : (
-            <span className="animate-alert-shake rounded-full border-2 border-[#2B3A42] bg-[#FF5E3A] px-3 py-0.5 text-xs font-black text-white shadow-sm">
+            <span className="animate-alert-shake border-2 border-[#2B3A42] bg-[#FF5E3A] px-3 py-0.5 text-xs font-black text-white shadow-[2px_2px_0_#2B3A42]">
               太远了
             </span>
           )}
         </div>
       )}
 
-      {/* Status Alert Badges during playing */}
+      {/* Status Alert Tags during playing */}
       {hud.phase === 'playing' && (
         <div className="flex flex-wrap items-center justify-center gap-1.5">
           {hud.isOldLegend ? (
-            <div className="animate-alert-shake inline-flex items-center gap-1 rounded-full border-2 border-[#2B3A42] bg-[#FFE800] px-3 py-0.5 text-xs font-black text-[#2B3A42] shadow-sm">
+            <div className="animate-alert-shake inline-flex items-center gap-1 border-2 border-[#2B3A42] bg-[#FFE800] px-2.5 py-0.5 text-xs font-black text-[#2B3A42] shadow-[2px_2px_0_#2B3A42]">
               <AlertTriangle className="h-3.5 w-3.5 text-[#FF5E3A]" />
               老骥伏枥
             </div>
           ) : hud.isMorningWood ? (
-            <div className="animate-alert-shake inline-flex items-center gap-1 rounded-full border-2 border-[#2B3A42] bg-[#FF5E3A] px-3 py-0.5 text-xs font-black text-white shadow-sm">
+            <div className="animate-alert-shake inline-flex items-center gap-1 border-2 border-[#2B3A42] bg-[#FF5E3A] px-2.5 py-0.5 text-xs font-black text-white shadow-[2px_2px_0_#2B3A42]">
               <AlertTriangle className="h-3.5 w-3.5" />
               晨勃高压
             </div>
@@ -245,7 +256,7 @@ export function HUD({
             .map((trait) => (
               <span
                 key={trait}
-                className="rounded-full border-2 border-[#2B3A42] bg-white/90 px-2.5 py-0.5 text-[11px] font-bold"
+                className="border-2 border-[#2B3A42] bg-[#FFFDF7] px-2 py-0.5 text-[11px] font-bold shadow-[2px_2px_0_rgba(43,58,66,0.18)]"
                 style={{ color: TRAIT_META[trait].color }}
               >
                 {TRAIT_META[trait].short}
@@ -253,34 +264,34 @@ export function HUD({
             ))}
 
           {hud.isFreezingEnv && (
-            <span className="inline-flex items-center gap-1 rounded-full border-2 border-[#2B3A42] bg-[#D0EBFF] px-2.5 py-0.5 text-[11px] font-black text-[#1864AB]">
+            <span className="inline-flex items-center gap-1 border-2 border-[#2B3A42] bg-[#D0EBFF] px-2 py-0.5 text-[11px] font-black text-[#1864AB]">
               <Snowflake className="h-3 w-3" />
               极寒结冰
             </span>
           )}
 
           {hud.isShivering && (
-            <span className="animate-alert-shake inline-flex items-center gap-1 rounded-full border-2 border-[#2B3A42] bg-[#74C0FC] px-2.5 py-0.5 text-[11px] font-black text-[#2B3A42]">
+            <span className="animate-alert-shake inline-flex items-center gap-1 border-2 border-[#2B3A42] bg-[#74C0FC] px-2 py-0.5 text-[11px] font-black text-[#2B3A42]">
               打颤中!
             </span>
           )}
 
           {hud.ceilingWarnRatio > 0.25 && (
-            <span className="animate-alert-shake inline-flex items-center gap-1 rounded-full border-2 border-[#2B3A42] bg-[#FFE800] px-2.5 py-0.5 text-[11px] font-black text-[#2B3A42]">
+            <span className="animate-alert-shake inline-flex items-center gap-1 border-2 border-[#2B3A42] bg-[#FFE800] px-2 py-0.5 text-[11px] font-black text-[#2B3A42]">
               <Zap className="h-3 w-3 text-[#FF5E3A]" />
               漏电预警
             </span>
           )}
 
           {hud.orbitHeight > 0.15 && (
-            <span className="rounded-full border-2 border-[#2B3A42] bg-[#2B3A42] px-2.5 py-0.5 text-[11px] font-black text-[#FFE800]">
+            <span className="border-2 border-[#2B3A42] bg-[#2B3A42] px-2 py-0.5 text-[11px] font-black text-[#FFE800]">
               失重 +{hud.orbitHeight}m
             </span>
           )}
         </div>
       )}
 
-      {/* Devil May Cry-style Rank Gauge (C / B / A / S / SS / SSS) */}
+      {/* Devil May Cry-style Paper-Stamp Rank Gauge (C / B / A / S / SS / SSS) */}
       {hud.phase === 'playing' &&
         hud.styleRank !== 'NONE' &&
         (() => {
@@ -301,9 +312,10 @@ export function HUD({
             <div className="fixed right-3 top-24 z-20 flex flex-col items-end sm:right-5 sm:top-24">
               <div
                 key={hud.styleRank}
-                className="animate-dmc-pop flex flex-col items-center rounded-2xl border-[2.5px] border-[#2B3A42] px-3.5 py-2 shadow-[0_4px_0_#2B3A42]"
-                style={{ backgroundColor: meta.bg, transform: 'rotate(-4deg)' }}
+                className="animate-dmc-pop relative flex flex-col items-center border-[2.5px] border-[#2B3A42] px-4 py-2 shadow-[4px_4px_0_#2B3A42]"
+                style={{ backgroundColor: meta.bg, transform: 'rotate(-3deg)' }}
               >
+                <PaperPins size="sm" color="#cbd5e1" />
                 <div
                   className="text-3xl font-black italic leading-none tracking-tighter sm:text-4xl"
                   style={{
@@ -321,7 +333,7 @@ export function HUD({
                 >
                   {meta.title}
                 </div>
-                <div className="mt-1 h-2 w-20 overflow-hidden rounded-full border border-[#2B3A42] bg-white/80">
+                <div className="mt-1 h-2 w-20 overflow-hidden border border-[#2B3A42] bg-white/85">
                   <div
                     className="h-full transition-all duration-75"
                     style={{

@@ -3,6 +3,8 @@
 @layer base {
   :root {
     --ceramic-white: #ffffff;
+    --paper-bg: #fffdf7;
+    --paper-tint: #f4f1e6;
     --mint-tile: #c1e3d6;
     --golden-stream: #ffd43b;
     --acid-yellow: #ffe800;
@@ -31,19 +33,29 @@
   }
 }
 
+/* Fresh flat paper + sharp corners + crisp ink shadow */
 .hud-card {
-  background: rgba(255, 255, 255, 0.86);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  position: relative;
+  background: rgba(255, 253, 247, 0.96);
   border: 2px solid #2b3a42;
-  box-shadow: 0 3px 0 rgba(43, 58, 66, 0.14);
+  border-radius: 2px;
+  box-shadow: 3px 3px 0 rgba(43, 58, 66, 0.24);
+}
+
+.paper-sheet {
+  position: relative;
+  background: #fffdf7;
+  border: 2.5px solid #2b3a42;
+  border-radius: 2px;
+  box-shadow: 6px 6px 0 rgba(43, 58, 66, 0.26);
 }
 
 .btn-primary {
   background: #ffd43b;
   color: #2b3a42;
   border: 2.5px solid #2b3a42;
-  box-shadow: 0 4px 0 #2b3a42;
+  border-radius: 2px;
+  box-shadow: 4px 4px 0 #2b3a42;
   transition: transform 80ms ease, box-shadow 80ms ease, background-color 120ms ease;
 }
 
@@ -52,25 +64,26 @@
 }
 
 .btn-primary:active {
-  transform: translateY(3px);
-  box-shadow: 0 1px 0 #2b3a42;
+  transform: translate(3px, 3px);
+  box-shadow: 1px 1px 0 #2b3a42;
 }
 
 .btn-secondary {
-  background: #ffffff;
+  background: #fffdf7;
   color: #2b3a42;
   border: 2.5px solid #2b3a42;
-  box-shadow: 0 4px 0 #2b3a42;
+  border-radius: 2px;
+  box-shadow: 4px 4px 0 #2b3a42;
   transition: transform 80ms ease, box-shadow 80ms ease, background-color 120ms ease;
 }
 
 .btn-secondary:hover {
-  background: #f1faf6;
+  background: #f4f1e6;
 }
 
 .btn-secondary:active {
-  transform: translateY(3px);
-  box-shadow: 0 1px 0 #2b3a42;
+  transform: translate(3px, 3px);
+  box-shadow: 1px 1px 0 #2b3a42;
 }
 
 .tabular-nums {
@@ -88,8 +101,8 @@
 }
 
 @keyframes dmcPop {
-  0% { transform: rotate(-4deg) scale(1.28); }
-  100% { transform: rotate(-4deg) scale(1); }
+  0% { transform: rotate(-3deg) scale(1.26); }
+  100% { transform: rotate(-3deg) scale(1); }
 }
 
 .animate-dmc-pop {
@@ -115,4 +128,13 @@
 
 .animate-liquid-tip {
   animation: liquidPulse 0.42s ease-in-out infinite;
+}
+
+@keyframes titleStamp {
+  0% { transform: scale(1.2) rotate(-2deg); opacity: 0.6; }
+  100% { transform: scale(1) rotate(-1.5deg); opacity: 1; }
+}
+
+.animate-title-stamp {
+  animation: titleStamp 0.28s cubic-bezier(0.22, 1, 0.36, 1);
 }

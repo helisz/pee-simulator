@@ -1,5 +1,6 @@
 import { Keyboard, Smartphone, ArrowLeftRight, Check } from 'lucide-react';
 import type { InputMode } from '../types/game';
+import { PaperPins } from './PaperPins';
 
 interface InputModeModalProps {
   inputMode: InputMode;
@@ -16,11 +17,12 @@ export function InputModeModal({
   const otherMode: InputMode = isTouch ? 'keyboard' : 'touch';
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#2B3A42]/45 p-4 backdrop-blur-[3px]">
-      <div className="hud-card flex w-full max-w-md flex-col gap-4 rounded-3xl p-6 text-center">
-        {/* Detected Device Pill */}
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#2B3A42]/50 p-4 backdrop-blur-[2px]">
+      <div className="paper-sheet flex w-full max-w-md flex-col gap-4 p-6 text-center">
+        <PaperPins size="md" color="#94a3b8" />
+
         <div className="flex flex-col items-center gap-2">
-          <div className="inline-flex items-center gap-1.5 rounded-full border-2 border-[#2B3A42] bg-[#FFD43B] px-3 py-1 text-xs font-black text-[#2B3A42]">
+          <div className="inline-flex items-center gap-1.5 border-2 border-[#2B3A42] bg-[#FFD43B] px-3 py-1 text-xs font-black text-[#2B3A42]">
             {isTouch ? (
               <Smartphone className="h-3.5 w-3.5" />
             ) : (
@@ -31,10 +33,9 @@ export function InputModeModal({
           <h2 className="text-2xl font-black text-[#2B3A42]">操作方式说明</h2>
         </div>
 
-        {/* Visual Control Guide for Current Mode */}
         <div className="grid grid-cols-1 gap-2.5 text-left">
-          <div className="flex items-center gap-3 rounded-2xl border-2 border-[#2B3A42] bg-[#F4FAF7] px-3.5 py-2.5">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border-2 border-[#2B3A42] bg-white text-xs font-black">
+          <div className="flex items-center gap-3 border-2 border-[#2B3A42] bg-[#F4F1E6] px-3.5 py-2.5">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center border-2 border-[#2B3A42] bg-[#FFFDF7] text-xs font-black">
               左
             </span>
             <div>
@@ -49,8 +50,8 @@ export function InputModeModal({
             </div>
           </div>
 
-          <div className="flex items-center gap-3 rounded-2xl border-2 border-[#2B3A42] bg-[#F4FAF7] px-3.5 py-2.5">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border-2 border-[#2B3A42] bg-white text-xs font-black">
+          <div className="flex items-center gap-3 border-2 border-[#2B3A42] bg-[#F4F1E6] px-3.5 py-2.5">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center border-2 border-[#2B3A42] bg-[#FFFDF7] text-xs font-black">
               右
             </span>
             <div>
@@ -65,8 +66,8 @@ export function InputModeModal({
             </div>
           </div>
 
-          <div className="flex items-center gap-3 rounded-2xl border-2 border-[#2B3A42] bg-[#F4FAF7] px-3.5 py-2.5">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border-2 border-[#2B3A42] bg-[#FFD43B] text-xs font-black">
+          <div className="flex items-center gap-3 border-2 border-[#2B3A42] bg-[#F4F1E6] px-3.5 py-2.5">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center border-2 border-[#2B3A42] bg-[#FFD43B] text-xs font-black">
               射
             </span>
             <div>
@@ -80,13 +81,12 @@ export function InputModeModal({
           </div>
         </div>
 
-        {/* Actions: Confirm + Switch Mode */}
         <div className="flex flex-col gap-2">
           <button
             id="btn-confirm-input-mode"
             type="button"
             onClick={onClose}
-            className="btn-primary flex w-full items-center justify-center gap-1.5 rounded-2xl py-3 text-base font-black"
+            className="btn-primary flex w-full items-center justify-center gap-1.5 py-3 text-base font-black"
           >
             <Check className="h-5 w-5" />
             知道了，开始吧
@@ -96,7 +96,7 @@ export function InputModeModal({
             id="btn-switch-input-mode"
             type="button"
             onClick={() => onSwitchMode(otherMode)}
-            className="btn-secondary flex w-full items-center justify-center gap-1.5 rounded-2xl py-2.5 text-sm font-black"
+            className="btn-secondary flex w-full items-center justify-center gap-1.5 py-2.5 text-sm font-black"
           >
             <ArrowLeftRight className="h-4 w-4" />
             {isTouch ? '切换为键鼠操作说明' : '切换为触屏操作说明'}

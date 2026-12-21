@@ -12,6 +12,7 @@ export interface GameTextures {
   toiletSeatDown: Texture;
   toiletLidClosed: Texture;
   iceDecal: Texture;
+  bgMars: Texture;
 }
 
 const BASE = import.meta.env.BASE_URL || '/';
@@ -28,6 +29,7 @@ export const ASSET_URLS = {
   toiletSeatDown: `${BASE}assets/toilet_seat_down.png`,
   toiletLidClosed: `${BASE}assets/toilet_lid_closed.png`,
   iceDecal: `${BASE}assets/ice_decal.png`,
+  bgMars: `${BASE}assets/bg_mars.jpg`,
 } as const;
 
 export interface FallbackImages {
@@ -42,6 +44,7 @@ export interface FallbackImages {
   toiletSeatDown: HTMLImageElement;
   toiletLidClosed: HTMLImageElement;
   iceDecal: HTMLImageElement;
+  bgMars: HTMLImageElement;
 }
 
 function loadImg(src: string): Promise<HTMLImageElement> {
@@ -67,6 +70,7 @@ export async function loadFallbackImages(): Promise<FallbackImages | null> {
       toiletSeatDown,
       toiletLidClosed,
       iceDecal,
+      bgMars,
     ] = await Promise.all([
       loadImg(ASSET_URLS.charNormal),
       loadImg(ASSET_URLS.charNormalBody),
@@ -79,6 +83,7 @@ export async function loadFallbackImages(): Promise<FallbackImages | null> {
       loadImg(ASSET_URLS.toiletSeatDown),
       loadImg(ASSET_URLS.toiletLidClosed),
       loadImg(ASSET_URLS.iceDecal),
+      loadImg(ASSET_URLS.bgMars),
     ]);
     return {
       charNormal,
@@ -92,6 +97,7 @@ export async function loadFallbackImages(): Promise<FallbackImages | null> {
       toiletSeatDown,
       toiletLidClosed,
       iceDecal,
+      bgMars,
     };
   } catch (err) {
     console.warn('[GoldenArc] Failed to load fallback images:', err);
@@ -113,6 +119,7 @@ export async function loadGameTextures(): Promise<GameTextures | null> {
       toiletSeatDown,
       toiletLidClosed,
       iceDecal,
+      bgMars,
     ] = await Promise.all([
       Assets.load<Texture>(ASSET_URLS.charNormal),
       Assets.load<Texture>(ASSET_URLS.charNormalBody),
@@ -125,6 +132,7 @@ export async function loadGameTextures(): Promise<GameTextures | null> {
       Assets.load<Texture>(ASSET_URLS.toiletSeatDown),
       Assets.load<Texture>(ASSET_URLS.toiletLidClosed),
       Assets.load<Texture>(ASSET_URLS.iceDecal),
+      Assets.load<Texture>(ASSET_URLS.bgMars),
     ]);
 
     return {
@@ -139,6 +147,7 @@ export async function loadGameTextures(): Promise<GameTextures | null> {
       toiletSeatDown,
       toiletLidClosed,
       iceDecal,
+      bgMars,
     };
   } catch (err) {
     console.warn('[GoldenArc] Failed to load sprite textures, using vector fallback:', err);
