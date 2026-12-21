@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import {
   Thermometer,
   Wind,
@@ -12,6 +13,10 @@ import {
   Keyboard,
   Smartphone,
   Github,
+  Menu,
+  X,
+  Maximize2,
+  Minimize2,
 } from 'lucide-react';
 import type { HudSnapshot, InputMode } from '../types/game';
 import { PLANETS, STYLE_RANKS, TRAIT_META } from '../game/constants';
@@ -32,6 +37,23 @@ export function HUD({
   onOpenLeaderboard,
   onOpenInputModal,
 }: HUDProps) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+
+  useEffect(() => {
+    const onFsChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener('fullscreenchange', onFsChange);
+    return () => document.removeEventListener('fullscreenchange', onFsChange);
+  }, []);
+
+  const toggleFullscreen = () => {
+    if (!document.fullscreenElement) {
+      void document.documentElement.requestFullscreen?.().catch(() => {});
+    } else {
+      void document.exitFullscreen?.().catch(() => {});
+    }
+  };
+
   const planet = PLANETS[hud.env.planet];
   const volumePct = Math.max(0, Math.min(100, hud.volumeRatio * 100));
   const timeLeft = Math.max(0, hud.timeLimitSec - hud.elapsedSec);
@@ -49,9 +71,9 @@ export function HUD({
       {/* Main Top Bar */}
       <div className="flex items-start justify-between gap-2">
         {/* Top-Left: Paper pinned Planet / Env Card */}
-        <div className="hud-card pointer-events-auto flex flex-col gap-1 px-3.5 py-2 text-xs sm:text-sm">
+        <div className="hud-card pointer-events-auto flex flex-col gap-1 px-3 py-1.5 text-xs sm:px-3.5 sm:py-2 sm:text-sm">
           <PaperPins size="sm" color="#cbd5e1" />
-          <div className="flex items-center gap-2 font-black tracking-tight">
+          <div className="flex items-center gap-1.5 font-black tracking-tight sm:gap-2">
             <span
               className="inline-block h-2.5 w-2.5 border border-[#2B3A42]"
               style={{ backgroundColor: planet.skyCss }}
@@ -59,17 +81,17 @@ export function HUD({
             <span>
               {planet.name} ({planet.gravityG.toFixed(2)}g)
             </span>
-            <span className="border border-[#2B3A42]/35 bg-[#F4F1E6] px-1.5 py-0.5 text-[10px] font-bold">
+            <span className="hidden border border-[#2B3A42]/35 bg-[#F4F1E6] px-1.5 py-0.5 text-[10px] font-bold sm:inline">
               L{hud.levelId} · {hud.seed}
             </span>
           </div>
-          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] font-semibold text-[#435763] sm:text-xs">
-            <span className="inline-flex items-center gap-1">
-              <Thermometer className="h-3.5 w-3.5" />
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-semibold text-[#435763] sm:gap-x-2.5 sm:text-xs">
+            <span className="inline-flex items-center gap-0.5">
+              <Thermometer className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
               {hud.env.temperature}°C
             </span>
-            <span className="inline-flex items-center gap-1">
-              <Wind className="h-3.5 w-3.5" />
+            <span className="inline-flex items-center gap-0.5">
+              <Wind className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
               {hud.env.windSpeed >= 0 ? '→' : '←'} {Math.abs(hud.env.windSpeed)}m/s
             </span>
             <span>{hud.env.age}岁</span>
@@ -78,27 +100,24 @@ export function HUD({
                 timeLeft < 8 ? 'font-black text-[#FF5E3A]' : ''
               }`}
             >
-              <Clock className="h-3.5 w-3.5" />
+              <Clock className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
               {Math.ceil(timeLeft)}s
             </span>
           </div>
         </div>
 
-        {/* Top-Center: Large Sharp Shaking Liquid Bar (no percentages, no clutter) */}
+        {/* Top-Center: Rounded Shaking Liquid Volume Bar (desktop) */}
         <div
           className={`hidden flex-col items-center gap-1.5 sm:flex ${
             isDraining ? 'animate-drain-shake' : ''
           }`}
         >
-          <div className="relative h-7 w-56 overflow-hidden border-[3px] border-[#2B3A42] bg-[#FFFDF7] shadow-[3px_3px_0_rgba(43,58,66,0.22)] md:h-8 md:w-80">
+          <div className="relative h-7 w-56 overflow-hidden rounded-full border-[3px] border-[#2B3A42] bg-[#FFFDF7] shadow-[3px_3px_0_rgba(43,58,66,0.22)] md:h-8 md:w-80">
             <div
-              className="relative h-full transition-[width] duration-75"
-              style={{
-                width: `${volumePct}%`,
-                background: liquidGradient,
-              }}
+              className="relative h-full rounded-full transition-[width] duration-75"
+              style={{ width: `${volumePct}%`, background: liquidGradient }}
             >
-              <div className="pointer-events-none absolute inset-x-0 top-1 h-1.5 bg-white/45" />
+              <div className="pointer-events-none absolute inset-x-1 top-1 h-1.5 rounded-full bg-white/45" />
               {volumePct > 1 && (
                 <div
                   className={`pointer-events-none absolute right-0 top-0 h-full w-4 ${
@@ -114,9 +133,9 @@ export function HUD({
             </div>
           </div>
 
-          <div className="h-2 w-36 overflow-hidden border-2 border-[#2B3A42] bg-[#FFFDF7] md:w-44">
+          <div className="h-2 w-36 overflow-hidden rounded-full border-2 border-[#2B3A42] bg-[#FFFDF7] md:w-44">
             <div
-              className={`h-full transition-all duration-150 ${
+              className={`h-full rounded-full transition-all duration-150 ${
                 hud.cleanliness < 35 ? 'bg-[#FF5E3A]' : 'bg-[#74C0FC]'
               }`}
               style={{ width: `${hud.cleanliness}%` }}
@@ -124,8 +143,8 @@ export function HUD({
           </div>
         </div>
 
-        {/* Top-Right: Score + InputMode + Leaderboard + Mute + GitHub */}
-        <div className="flex items-start gap-1.5">
+        {/* Top-Right: ONLY Score + Fullscreen + Menu Dropdown */}
+        <div className="relative flex items-start gap-1.5">
           <div className="hud-card flex flex-col items-end px-3 py-1.5 sm:py-2">
             <PaperPins size="sm" color="#cbd5e1" />
             <div className="text-xs font-black tabular-nums sm:text-sm">
@@ -142,65 +161,108 @@ export function HUD({
           </div>
 
           <button
-            id="btn-input-mode"
+            id="btn-fullscreen"
             type="button"
-            onClick={onOpenInputModal}
-            aria-label="切换操作模式"
+            onClick={toggleFullscreen}
+            aria-label={isFullscreen ? '退出全屏' : '全屏'}
+            title={isFullscreen ? '退出全屏' : '全屏'}
             className="hud-card pointer-events-auto flex h-9 w-9 items-center justify-center transition hover:bg-[#F4F1E6] sm:h-10 sm:w-10"
           >
-            {inputMode === 'touch' ? (
-              <Smartphone className="h-4 w-4 text-[#2B3A42]" />
+            {isFullscreen ? (
+              <Minimize2 className="h-4 w-4 text-[#2B3A42]" />
             ) : (
-              <Keyboard className="h-4 w-4 text-[#2B3A42]" />
+              <Maximize2 className="h-4 w-4 text-[#2B3A42]" />
             )}
           </button>
 
           <button
-            id="btn-leaderboard"
+            id="btn-menu-toggle"
             type="button"
-            onClick={onOpenLeaderboard}
-            aria-label="查看排行榜"
-            className="hud-card pointer-events-auto flex h-9 w-9 items-center justify-center transition hover:bg-[#F4F1E6] sm:h-10 sm:w-10"
-          >
-            <Trophy className="h-4 w-4 text-[#2B3A42]" />
-          </button>
-
-          <button
-            id="btn-toggle-mute"
-            type="button"
-            onClick={onToggleMute}
-            aria-label={hud.muted ? '开启音效' : '静音'}
-            className="hud-card pointer-events-auto flex h-9 w-9 items-center justify-center transition hover:bg-[#F4F1E6] sm:h-10 sm:w-10"
-          >
-            {hud.muted ? (
-              <VolumeX className="h-4 w-4 text-[#FF5E3A]" />
-            ) : (
-              <Volume2 className="h-4 w-4 text-[#2B3A42]" />
-            )}
-          </button>
-
-          <a
-            id="link-github"
-            href="https://github.com/helisz/pee-simulator"
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label="GitHub 仓库"
-            title="GitHub: helisz/pee-simulator"
+            onClick={() => setMenuOpen((v) => !v)}
+            aria-label="菜单"
             className="hud-card pointer-events-auto flex h-9 w-9 items-center justify-center transition hover:bg-[#FFD43B] sm:h-10 sm:w-10"
           >
-            <Github className="h-4 w-4 text-[#2B3A42]" />
-          </a>
+            {menuOpen ? (
+              <X className="h-4 w-4 text-[#2B3A42]" />
+            ) : (
+              <Menu className="h-4 w-4 text-[#2B3A42]" />
+            )}
+          </button>
+
+          {/* Compact Paper Dropdown Menu */}
+          {menuOpen && (
+            <div className="paper-sheet pointer-events-auto absolute right-0 top-12 z-40 flex w-44 flex-col p-1.5">
+              <PaperPins size="sm" color="#94a3b8" />
+              <button
+                id="btn-input-mode"
+                type="button"
+                onClick={() => {
+                  setMenuOpen(false);
+                  onOpenInputModal();
+                }}
+                className="flex items-center gap-2 px-3 py-2 text-left text-xs font-black text-[#2B3A42] hover:bg-[#F4F1E6]"
+              >
+                {inputMode === 'touch' ? (
+                  <Smartphone className="h-4 w-4" />
+                ) : (
+                  <Keyboard className="h-4 w-4" />
+                )}
+                操作模式 ({inputMode === 'touch' ? '触屏' : '键鼠'})
+              </button>
+
+              <button
+                id="btn-leaderboard"
+                type="button"
+                onClick={() => {
+                  setMenuOpen(false);
+                  onOpenLeaderboard();
+                }}
+                className="flex items-center gap-2 px-3 py-2 text-left text-xs font-black text-[#2B3A42] hover:bg-[#F4F1E6]"
+              >
+                <Trophy className="h-4 w-4" />
+                历史快照榜单
+              </button>
+
+              <button
+                id="btn-toggle-mute"
+                type="button"
+                onClick={() => {
+                  onToggleMute();
+                }}
+                className="flex items-center gap-2 px-3 py-2 text-left text-xs font-black text-[#2B3A42] hover:bg-[#F4F1E6]"
+              >
+                {hud.muted ? (
+                  <VolumeX className="h-4 w-4 text-[#FF5E3A]" />
+                ) : (
+                  <Volume2 className="h-4 w-4" />
+                )}
+                {hud.muted ? '开启音效' : '静音'}
+              </button>
+
+              <a
+                id="link-github"
+                href="https://github.com/helisz/pee-simulator"
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => setMenuOpen(false)}
+                className="flex items-center gap-2 border-t border-[#2B3A42]/20 px-3 py-2 text-left text-xs font-black text-[#2B3A42] hover:bg-[#FFD43B]/40"
+              >
+                <Github className="h-4 w-4" />
+                GitHub 仓库
+              </a>
+            </div>
+          )}
         </div>
       </div>
 
-      {/* Mobile Large Liquid Progress Bar */}
+      {/* Mobile Rounded Liquid Progress Bar */}
       <div className={`sm:hidden ${isDraining ? 'animate-drain-shake' : ''}`}>
-        <div className="relative h-5 w-full overflow-hidden border-2 border-[#2B3A42] bg-[#FFFDF7]">
+        <div className="relative h-5 w-full overflow-hidden rounded-full border-2 border-[#2B3A42] bg-[#FFFDF7]">
           <div
-            className="relative h-full transition-[width] duration-75"
+            className="relative h-full rounded-full transition-[width] duration-75"
             style={{ width: `${volumePct}%`, background: liquidGradient }}
           >
-            <div className="pointer-events-none absolute inset-x-0 top-0.5 h-1 bg-white/45" />
+            <div className="pointer-events-none absolute inset-x-1 top-0.5 h-1 rounded-full bg-white/45" />
             {volumePct > 1 && (
               <div
                 className={`pointer-events-none absolute right-0 top-0 h-full w-3 ${
@@ -291,7 +353,7 @@ export function HUD({
         </div>
       )}
 
-      {/* Devil May Cry-style Paper-Stamp Rank Gauge (C / B / A / S / SS / SSS) */}
+      {/* Frameless Exaggerated Devil May Cry-style Rank Typography (C / B / A / S / SS / SSS) */}
       {hud.phase === 'playing' &&
         hud.styleRank !== 'NONE' &&
         (() => {
@@ -309,31 +371,33 @@ export function HUD({
           const fillPct =
             hud.styleRank === 'SSS' ? Math.min(100, hud.styleMeter - 500) : tierPct;
           return (
-            <div className="fixed right-3 top-24 z-20 flex flex-col items-end sm:right-5 sm:top-24">
+            <div className="pointer-events-none fixed right-4 top-24 z-20 flex flex-col items-end sm:right-7 sm:top-24">
               <div
                 key={hud.styleRank}
-                className="animate-dmc-pop relative flex flex-col items-center border-[2.5px] border-[#2B3A42] px-4 py-2 shadow-[4px_4px_0_#2B3A42]"
-                style={{ backgroundColor: meta.bg, transform: 'rotate(-3deg)' }}
+                className="animate-dmc-pop flex flex-col items-center"
+                style={{ transform: 'rotate(-8deg)' }}
               >
-                <PaperPins size="sm" color="#cbd5e1" />
                 <div
-                  className="text-3xl font-black italic leading-none tracking-tighter sm:text-4xl"
+                  className="text-6xl font-black italic leading-none tracking-tighter sm:text-7xl md:text-8xl"
                   style={{
                     color: meta.color,
-                    WebkitTextStroke: '1.5px #2B3A42',
-                    textShadow: '2px 2px 0 #2B3A42',
+                    WebkitTextStroke: '3px #2B3A42',
+                    textShadow: '4px 4px 0 #2B3A42',
                   }}
                 >
                   {meta.rank}
                 </div>
                 <div
-                  className={`mt-0.5 text-[10px] font-black uppercase tracking-wider ${
-                    hud.styleRank === 'SSS' ? 'text-[#FFE800]' : 'text-[#2B3A42]'
-                  }`}
+                  className="-mt-1 text-xs font-black italic uppercase tracking-widest sm:text-sm"
+                  style={{
+                    color: '#FFFFFF',
+                    WebkitTextStroke: '1px #2B3A42',
+                    textShadow: '2px 2px 0 #2B3A42',
+                  }}
                 >
                   {meta.title}
                 </div>
-                <div className="mt-1 h-2 w-20 overflow-hidden border border-[#2B3A42] bg-white/85">
+                <div className="mt-1.5 h-2 w-24 overflow-hidden rounded-full border-2 border-[#2B3A42] bg-white/80">
                   <div
                     className="h-full transition-all duration-75"
                     style={{
@@ -343,9 +407,12 @@ export function HUD({
                   />
                 </div>
                 <div
-                  className={`mt-0.5 text-[10px] font-bold ${
-                    hud.styleRank === 'SSS' ? 'text-white' : 'text-[#435763]'
-                  }`}
+                  className="mt-0.5 text-[11px] font-black"
+                  style={{
+                    color: meta.color,
+                    WebkitTextStroke: '0.6px #2B3A42',
+                    textShadow: '1.5px 1.5px 0 #2B3A42',
+                  }}
                 >
                   {meta.subtitle}
                 </div>

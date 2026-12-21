@@ -132,14 +132,14 @@ export function Controls({
 
   return (
     <div className="pointer-events-none fixed inset-0 z-20">
-      {/* Left Half: Floating Virtual Joystick Zone */}
+      {/* Left Half: Floating Virtual Joystick Zone (lower half on portrait for clean dual-thumb view) */}
       <div
         id="left-joystick-zone"
         onPointerDown={handleLeftDown}
         onPointerMove={handleLeftMove}
         onPointerUp={handleLeftUp}
         onPointerCancel={handleLeftUp}
-        className="pointer-events-auto fixed inset-y-20 left-0 w-1/2 touch-none"
+        className="pointer-events-auto fixed bottom-0 left-0 top-20 w-1/2 touch-none portrait:top-[52%]"
       />
 
       {/* Dynamic Floating Joystick Graphic (only visible while dragging) */}
@@ -161,31 +161,31 @@ export function Controls({
         </div>
       )}
 
-      {/* Right Half: Full-height Touch/Drag Pitch Adjustment Zone */}
+      {/* Right Half: Touch/Drag Pitch Zone (lower half on portrait for dual-thumb control) */}
       <div
         id="right-aim-zone"
         onPointerDown={handleRightDown}
         onPointerMove={handleRightMove}
         onPointerUp={handleRightUp}
         onPointerCancel={handleRightUp}
-        className="pointer-events-auto fixed inset-y-20 right-0 w-1/2 touch-none"
+        className="pointer-events-auto fixed bottom-0 right-0 top-20 w-1/2 touch-none portrait:top-[52%]"
       />
 
-      {/* Left-Middle Start Firing Button (only during 'aiming' paused phase) */}
+      {/* Bottom-Left Start Firing Button (only during 'aiming' paused phase) */}
       {isAiming && (
-        <div className="pointer-events-none fixed inset-y-0 left-4 z-30 flex items-center sm:left-8">
+        <div className="pointer-events-none fixed bottom-4 left-4 z-30 sm:bottom-6 sm:left-6">
           <button
             id="btn-begin-firing"
             type="button"
             onClick={onBeginFiring}
-            className="btn-primary pointer-events-auto relative flex flex-col items-center gap-1 px-6 py-4 text-center"
+            className="btn-primary pointer-events-auto flex flex-col items-center gap-1 px-5 py-3 text-center sm:px-6 sm:py-3.5"
           >
-            <span className="flex items-center gap-2 text-lg font-black">
+            <span className="flex items-center gap-2 text-base font-black sm:text-lg">
               <Play className="h-5 w-5 fill-current" />
               开始发射
             </span>
             {!isTouch && (
-              <span className="border border-[#2B3A42] bg-[#2B3A42] px-2.5 py-0.5 text-[11px] font-bold text-[#FFD43B]">
+              <span className="border border-[#2B3A42] bg-[#2B3A42] px-2 py-0.5 text-[10px] font-bold text-[#FFD43B]">
                 空格 Space
               </span>
             )}
@@ -193,12 +193,15 @@ export function Controls({
         </div>
       )}
 
-      {/* Bottom Compact Mode-Matched Pill & Live Angle Gauge */}
-      <div className="pointer-events-none fixed inset-x-0 bottom-0 flex items-end justify-between p-3 sm:p-5">
-        <span className="border-2 border-[#2B3A42] bg-[#FFFDF7] px-3 py-1 text-[11px] font-bold text-[#2B3A42] shadow-[2px_2px_0_rgba(43,58,66,0.2)]">
-          {isTouch ? '左屏拖动走位' : 'WASD 走位'}
+      {/* Bottom-Center Frameless Operation Hint (NO background, NO border) */}
+      <div className="pointer-events-none fixed bottom-2.5 left-1/2 z-20 -translate-x-1/2 text-center">
+        <span className="text-[11px] font-black tracking-wide text-[#2B3A42]/75 sm:text-xs">
+          {isTouch ? '左屏拖动走位 · 右屏上下拖' : 'WASD 走位 · 右侧上下拖定角'}
         </span>
+      </div>
 
+      {/* Bottom-Right Live Angle Gauge */}
+      <div className="pointer-events-none fixed bottom-4 right-4 z-20 sm:bottom-5 sm:right-5">
         <div className="hud-card flex items-center gap-2.5 px-3 py-2">
           <div className="flex h-12 w-2.5 flex-col justify-end overflow-hidden border border-[#2B3A42] bg-[#F4F1E6]">
             <div

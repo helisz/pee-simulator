@@ -229,11 +229,11 @@ export const WORLD = {
   toiletWaterY: 0.308, // Exact measured blue water pool Y
   toiletWaterMaxY: 0.405, // Rises cleanly inside the bowl rim
   toiletRimY: 0.42, // Top edge of ceramic seat ring
-  toiletWaterRx: 0.185, // Matched to painted water pool + small inner buffer
-  toiletWaterRz: 0.17,
-  toiletRimRx: 0.305, // Exact measured rim outer bounds [2.674, 3.280]
-  toiletRimRz: 0.255,
-  toiletLidX: 3.21, // Exact measured upright lid front face
+  toiletWaterRx: 0.24, // Generous water target radius
+  toiletWaterRz: 0.22,
+  toiletRimRx: 0.36, // Forgiving outer rim radius
+  toiletRimRz: 0.30,
+  toiletLidX: 3.25, // Slightly pushed back so close shots still drop into water
   toiletLidMaxY: 1.18, // Top of upright lid / tank
   toiletLidHalfZ: 0.34,
   toiletTankX: 3.45,

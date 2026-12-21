@@ -500,14 +500,16 @@ export class GameEngine {
     this.viewW = w;
     this.viewH = h;
 
-    // Fit 4.4m width x 3.2m height cleanly inside safe viewport between HUD and controls
-    const scaleX = w / 820;
-    const scaleY = h / 630;
-    this.renderScale = Math.max(0.5, Math.min(1.08, Math.min(scaleX, scaleY)));
+    const isPortrait = h > w;
+    // Fit 4.4m width x 3.2m height cleanly inside safe viewport
+    const scaleX = w / (isPortrait ? 780 : 820);
+    const scaleY = h / (isPortrait ? 780 : 630);
+    this.renderScale = Math.max(0.45, Math.min(1.08, Math.min(scaleX, scaleY)));
 
     const roomWidthPx = 4.15 * WORLD.pixelsPerMeter * this.renderScale;
-    this.originX = Math.max(40, (w - roomWidthPx) * 0.5 + 15 * this.renderScale);
-    this.originY = h * 0.77;
+    this.originX = Math.max(20, (w - roomWidthPx) * 0.5 + 12 * this.renderScale);
+    // In portrait mode, place scene in upper-middle so lower half is clear for dual-thumb controls
+    this.originY = isPortrait ? h * 0.49 : h * 0.77;
     if (this.fallbackCanvas) {
       this.resizeFallbackCanvas();
     }
@@ -906,7 +908,7 @@ export class GameEngine {
         const hitX = p.prevX + (p.x - p.prevX) * t;
         const hitZ = p.prevZ + (p.z - p.prevZ) * t;
 
-        const waterScale = (this.level.env.traits.includes('SEAT_DOWN') ? 0.78 : 1.0) * waterExpand;
+        const waterScale = (this.level.env.traits.includes('SEAT_DOWN') ? 0.85 : 1.08) * waterExpand;
         const inWaterZone = isInsideEllipse(
           hitX,
           hitZ,
@@ -929,7 +931,7 @@ export class GameEngine {
             (hitX - cx) / WORLD.toiletRimRx,
             (hitZ - cz) / WORLD.toiletRimRz
           );
-          if (distRatio < 0.78) {
+          if (distRatio < 0.86) {
             // Inner ceramic wall -> GOOD (+50), slides down into water!
             p.active = false;
             this.handleInnerWallHit(hitX, WORLD.toiletRimY - 0.02, hitZ, p.isMainStream);
@@ -949,7 +951,7 @@ export class GameEngine {
         const t = denom > 0.0001 ? (p.prevY - currentWaterY) / denom : 0;
         const hitX = p.prevX + (p.x - p.prevX) * t;
         const hitZ = p.prevZ + (p.z - p.prevZ) * t;
-        const waterScale = (this.level.env.traits.includes('SEAT_DOWN') ? 0.85 : 1.08) * waterExpand;
+        const waterScale = (this.level.env.traits.includes('SEAT_DOWN') ? 0.92 : 1.18) * waterExpand;
 
         if (
           isInsideEllipse(
@@ -1004,16 +1006,7 @@ export class GameEngine {
     const bonus = Math.min(2, 1 + Math.floor(this.combo / 25) * 0.25);
     this.score += Math.round(100 * bonus);
     this.sound.playWaterHit(this.combo);
-    // Vivid golden-yellow water splash burst
-    this.spawnSplashBurst(
-      x,
-      y + 0.03,
-      z,
-      PALETTE.goldenStream,
-      GAME_CONFIG.splashCountWater,
-      GAME_CONFIG.splashSpeedWater
-    );
-    this.spawnSplashBurst(x, y + 0.04, z, PALETTE.acidYellow, 3, 1.45);
+    // Clean hit: NO splash burst (splashes only occur on miss)
     if (this.hitTextCooldown <= 0) {
       this.spawnFloatingText('+100 PERFECT!', x, y + 0.34, z, 0xffd43b, true);
       this.hitTextCooldown = 0.42;
@@ -1026,7 +1019,7 @@ export class GameEngine {
     this.addStyle(GAME_CONFIG.styleGainInnerWall);
     this.score += 50;
     this.sound.playWallHit();
-    this.spawnSplashBurst(x, y, z, PALETTE.goldenStream, 4, 1.25);
+    // Clean hit: NO splash burst
     if (this.hitTextCooldown <= 0) {
       this.spawnFloatingText('+50 GOOD', x, y + 0.28, z, 0x2b3a42, false);
       this.hitTextCooldown = 0.52;
