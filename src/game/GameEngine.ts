@@ -1550,7 +1550,7 @@ export class GameEngine {
     const py = base.sy;
     const cShadow = this.proj(this.playerX, 0, this.playerZ);
     ctx.beginPath();
-    ctx.ellipse(cShadow.sx, cShadow.sy, 38 * s, 16 * s, 0, 0, Math.PI * 2);
+    ctx.ellipse(cShadow.sx, cShadow.sy, 57 * s, 24 * s, 0, 0, Math.PI * 2);
     ctx.fillStyle = 'rgba(43, 58, 66, 0.18)';
     ctx.fill();
 
@@ -1560,17 +1560,17 @@ export class GameEngine {
       const isMorningWood = env.traits.includes('MORNING_WOOD');
       const isElder = env.age >= 65;
 
-      // Draw hand behind character body
+      // Draw hand behind character body (1.5x scaled)
       if (!isSlipping) {
         const hImg = this.fallbackImages.flashlightHand;
         const pivot = this.getFlashlightPivotWorldPos();
         const pivotPt = this.proj(pivot.x, pivot.y, pivot.z);
-        const hW = 58 * s;
+        const hW = 87 * s;
         const hH = hW * (hImg.height / Math.max(1, hImg.width));
         ctx.save();
         ctx.translate(pivotPt.sx, pivotPt.sy);
         ctx.rotate((-this.actualPitchDeg * Math.PI) / 180);
-        ctx.drawImage(hImg, -hW * 0.14, -hH * 0.42, hW, hH);
+        ctx.drawImage(hImg, -hW * 0.06, -hH * 0.38, hW, hH);
         ctx.restore();
       }
 
@@ -1579,11 +1579,11 @@ export class GameEngine {
         : isElder
         ? this.fallbackImages.charElderBody
         : this.fallbackImages.charNormalBody;
-      const cH = (isSlipping ? 215 : isElder ? 255 : 272) * s;
+      const cH = (isSlipping ? 322.5 : isElder ? 382.5 : 408) * s;
       const cW = cH * (cImg.width / Math.max(1, cImg.height));
       const anchorY = isSlipping ? 0.72 : 0.94;
       ctx.save();
-      ctx.translate(px, py + (isSlipping ? -24 * s : 4 * s));
+      ctx.translate(px, py + (isSlipping ? -36 * s : 6 * s));
       if (isMorningWood && !isSlipping) ctx.rotate(-0.06);
       ctx.drawImage(cImg, -cW * 0.5, -cH * anchorY, cW, cH);
       ctx.restore();
@@ -1955,8 +1955,8 @@ export class GameEngine {
   private getFlashlightPivotWorldPos(): { x: number; y: number; z: number } {
     const isElder = this.level.env.age >= 65;
     return {
-      x: this.playerX + (isElder ? 0.24 : 0.21),
-      y: this.playerY + (isElder ? 0.68 : 0.66),
+      x: this.playerX + (isElder ? 0.36 : 0.315),
+      y: this.playerY + (isElder ? 1.02 : 0.99),
       z: this.playerZ,
     };
   }
@@ -1964,7 +1964,7 @@ export class GameEngine {
   private getEmitterWorldPos(): { x: number; y: number; z: number } {
     const pivot = this.getFlashlightPivotWorldPos();
     const rad = (this.actualPitchDeg * Math.PI) / 180;
-    const tipDist = this.textures || this.fallbackImages ? 0.23 : 0.14;
+    const tipDist = this.textures || this.fallbackImages ? 0.345 : 0.21;
     return {
       x: pivot.x + Math.cos(rad) * tipDist,
       y: pivot.y + Math.sin(rad) * tipDist,
@@ -2390,12 +2390,12 @@ export class GameEngine {
       }
       this.charSprite.visible = true;
 
-      const targetHeight = isSlipping ? 215 * s : isElder ? 255 * s : 272 * s;
+      const targetHeight = isSlipping ? 322.5 * s : isElder ? 382.5 * s : 408 * s;
       const texScale = targetHeight / Math.max(1, this.charSprite.texture.height);
       this.charSprite.scale.set(texScale);
       this.charSprite.anchor.set(0.5, isSlipping ? 0.72 : 0.94);
       this.charSprite.x = px;
-      this.charSprite.y = py + (isSlipping ? -24 * s : 4 * s);
+      this.charSprite.y = py + (isSlipping ? -36 * s : 6 * s);
       // Slight backward lean for Morning Wood, spin when slipping
       this.charSprite.rotation = isSlipping
         ? this.slipSpin * 0.25
@@ -2403,13 +2403,13 @@ export class GameEngine {
         ? -0.06
         : 0;
 
-      // Rotating hand + flashlight anchored strictly at the sleeve cuff socket
+      // Rotating hand + flashlight anchored strictly at the sleeve cuff socket (1.5x scaled)
       if (!isSlipping) {
         const pivot = this.getFlashlightPivotWorldPos();
         const pivotPt = this.proj(pivot.x, pivot.y, pivot.z);
-        const handScale = (58 * s) / Math.max(1, this.handSprite.texture.width);
+        const handScale = (87 * s) / Math.max(1, this.handSprite.texture.width);
         this.handSprite.scale.set(handScale);
-        this.handSprite.anchor.set(0.14, 0.42);
+        this.handSprite.anchor.set(0.06, 0.38);
         this.handSprite.x = pivotPt.sx + jitterX;
         this.handSprite.y = pivotPt.sy;
         this.handSprite.rotation = (-this.actualPitchDeg * Math.PI) / 180;
@@ -2423,10 +2423,10 @@ export class GameEngine {
         const arcStart = Math.min(-Math.PI * 0.42, angleRad);
         const arcEnd = Math.max(-Math.PI * 0.42, angleRad);
         g.beginPath()
-          .arc(pivotPt.sx + jitterX, pivotPt.sy, 46 * s, arcStart, arcEnd)
-          .stroke({ color: PALETTE.coralAlert, width: 3 * s, alpha: 0.85 });
+          .arc(pivotPt.sx + jitterX, pivotPt.sy, 69 * s, arcStart, arcEnd)
+          .stroke({ color: PALETTE.coralAlert, width: 3.5 * s, alpha: 0.85 });
 
-        const dropY = py - 245 * s + Math.sin(this.timeSec * 8) * 3 * s;
+        const dropY = py - 368 * s + Math.sin(this.timeSec * 8) * 3 * s;
         g.beginPath()
           .circle(px - 22 * s, dropY, 4.5 * s)
           .fill({ color: PALETTE.waterBlue });
