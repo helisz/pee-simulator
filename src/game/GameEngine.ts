@@ -483,6 +483,10 @@ export class GameEngine {
     this.playerYawDeg = 0;
     this.mousePitchTarget = null;
     this.mouseYawTarget = null;
+    this.joyMoveX = 0;
+    this.joyMoveZ = 0;
+    this.touchAimActive = false;
+    this.keys.clear();
 
     this.volumeRatio = 1.0;
     this.score = 0;

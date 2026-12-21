@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import { Play, ArrowUp, ArrowDown } from 'lucide-react';
 import type { GamePhase, InputMode } from '../types/game';
@@ -24,6 +24,14 @@ interface FloatingJoyState {
   knobY: number;
 }
 
+const IDLE_JOY: FloatingJoyState = {
+  active: false,
+  originX: 0,
+  originY: 0,
+  knobX: 0,
+  knobY: 0,
+};
+
 export function Controls({
   phase,
   inputMode,
@@ -39,14 +47,9 @@ export function Controls({
   const isTouch = inputMode === 'touch';
 
   // Floating dynamic left joystick
-  const [joy, setJoy] = useState<FloatingJoyState>({
-    active: false,
-    originX: 0,
-    originY: 0,
-    knobX: 0,
-    knobY: 0,
-  });
+  const [joy, setJoy] = useState<FloatingJoyState>(IDLE_JOY);
   const joyPointerId = useRef<number | null>(null);
+  const joyOriginRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
   const joyMaxR = 46;
 
   // Right-half vertical drag pitch control
@@ -56,13 +59,55 @@ export function Controls({
   const aimStartPitch = useRef(pitchDeg);
   const aimStartYaw = useRef(yawDeg);
 
+  const onMoveChangeRef = useRef(onMoveChange);
+  const onAimReleaseRef = useRef(onAimRelease);
+  onMoveChangeRef.current = onMoveChange;
+  onAimReleaseRef.current = onAimRelease;
+
+  const resetAllPointers = useCallback(() => {
+    const hadJoy = joyPointerId.current !== null;
+    const hadAim = aimPointerId.current !== null;
+    joyPointerId.current = null;
+    aimPointerId.current = null;
+    setJoy(IDLE_JOY);
+    if (hadJoy) onMoveChangeRef.current(0, 0);
+    if (hadAim) onAimReleaseRef.current();
+  }, []);
+
+  // Crucial fix: when phase transitions to gameover/cleared while a finger is still down,
+  // the pointer zones unmount without firing pointerup/pointercancel. Always clear stuck pointer IDs.
+  useEffect(() => {
+    if (phase !== 'aiming' && phase !== 'playing') {
+      resetAllPointers();
+    }
+  }, [phase, resetAllPointers]);
+
+  // Safety net: clear stuck pointers on window blur / visibility change / missed pointerup
+  useEffect(() => {
+    const handleWinBlur = () => resetAllPointers();
+    const handleVisibility = () => {
+      if (document.hidden) resetAllPointers();
+    };
+    window.addEventListener('blur', handleWinBlur);
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => {
+      window.removeEventListener('blur', handleWinBlur);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, [resetAllPointers]);
+
   if (!isAiming && !isPlaying) return null;
 
   // ---- Left Half Dynamic Joystick Handlers ----
   const handleLeftDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (joyPointerId.current !== null) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // Ignore if pointer capture is unavailable in synthetic events
+    }
     joyPointerId.current = e.pointerId;
+    joyOriginRef.current = { x: e.clientX, y: e.clientY };
     setJoy({
       active: true,
       originX: e.clientX,
@@ -75,8 +120,8 @@ export function Controls({
 
   const handleLeftMove = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (joyPointerId.current !== e.pointerId) return;
-    let dx = e.clientX - joy.originX;
-    let dy = e.clientY - joy.originY;
+    let dx = e.clientX - joyOriginRef.current.x;
+    let dy = e.clientY - joyOriginRef.current.y;
     const dist = Math.hypot(dx, dy);
     if (dist > joyMaxR) {
       dx = (dx / dist) * joyMaxR;
@@ -89,14 +134,18 @@ export function Controls({
   const handleLeftUp = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (joyPointerId.current !== e.pointerId) return;
     joyPointerId.current = null;
-    setJoy((prev) => ({ ...prev, active: false, knobX: 0, knobY: 0 }));
+    setJoy(IDLE_JOY);
     onMoveChange(0, 0);
   };
 
   // ---- Right Half Vertical Drag Pitch Handlers ----
   const handleRightDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (aimPointerId.current !== null) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // Ignore if pointer capture is unavailable in synthetic events
+    }
     aimPointerId.current = e.pointerId;
     aimStartY.current = e.clientY;
     aimStartX.current = e.clientX;
@@ -135,6 +184,7 @@ export function Controls({
         onPointerMove={handleLeftMove}
         onPointerUp={handleLeftUp}
         onPointerCancel={handleLeftUp}
+        onLostPointerCapture={handleLeftUp}
         className="pointer-events-auto fixed bottom-0 left-0 top-20 w-1/2 touch-none portrait:top-[56%]"
       />
 
@@ -145,6 +195,7 @@ export function Controls({
         onPointerMove={handleRightMove}
         onPointerUp={handleRightUp}
         onPointerCancel={handleRightUp}
+        onLostPointerCapture={handleRightUp}
         className="pointer-events-auto fixed bottom-0 right-0 top-20 w-1/2 touch-none portrait:top-[56%]"
       />
 
