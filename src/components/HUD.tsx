@@ -463,6 +463,28 @@ export function HUD({
             </div>
           );
         })()}
+
+      {/* Rapid 1s 3-2-1 Pre-Fire Countdown Stamp */}
+      {hud.phase === 'aiming' &&
+        hud.fireCountdown > 0 &&
+        (() => {
+          const num = Math.max(1, Math.min(3, Math.ceil(hud.fireCountdown * 3)));
+          return (
+            <div className="pointer-events-none fixed inset-0 z-30 flex items-center justify-center">
+              <div
+                key={num}
+                className="animate-dmc-pop text-8xl font-black italic leading-none sm:text-9xl"
+                style={{
+                  color: num === 1 ? '#FF5E3A' : '#FFE800',
+                  WebkitTextStroke: '4px #2B3A42',
+                  textShadow: '6px 6px 0 #2B3A42',
+                }}
+              >
+                {num}
+              </div>
+            </div>
+          );
+        })()}
     </div>
   );
 }

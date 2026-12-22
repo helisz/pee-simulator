@@ -29,6 +29,7 @@ export const initialHudSnapshot: HudSnapshot = {
   cleanliness: 100,
   elapsedSec: 0,
   timeLimitSec: WORLD.timeLimitSec,
+  fireCountdown: 0,
   playerPitchDeg: 22,
   actualPitchDeg: 22,
   playerYawDeg: 0,

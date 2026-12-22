@@ -9,10 +9,12 @@ import { GameOverModal } from './components/GameOverModal';
 import { LeaderboardModal } from './components/LeaderboardModal';
 import { InputModeModal } from './components/InputModeModal';
 import { LevelBriefingModal } from './components/LevelBriefingModal';
+import { GenderSelectModal } from './components/GenderSelectModal';
 
 export function App() {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const engineRef = useRef<GameEngine | null>(null);
+  const [showGenderSelect, setShowGenderSelect] = useState(false);
   const [showBriefing, setShowBriefing] = useState(false);
 
   const hud = useGameStore((s) => s.hud);
@@ -58,14 +60,15 @@ export function App() {
         onOpenInputModal={() => setShowInputModal(true)}
       />
 
-      {/* Bottom Dual Controls (hidden while briefing modal is open) */}
-      {!showBriefing && (
+      {/* Bottom Dual Controls (hidden while briefing or gender modal is open) */}
+      {!showBriefing && !showGenderSelect && (
         <Controls
           phase={hud.phase}
           inputMode={inputMode}
           pitchDeg={hud.playerPitchDeg}
           yawDeg={hud.playerYawDeg}
           isMorningWood={hud.isMorningWood}
+          fireCountdown={hud.fireCountdown}
           onBeginFiring={() => engineRef.current?.beginFiring()}
           onMoveChange={(mx, mz) => engineRef.current?.setVirtualMove(mx, mz)}
           onAimChange={(p, y, fromTouch) =>
@@ -76,21 +79,29 @@ export function App() {
       )}
 
       {/* Title Screen */}
-      {hud.phase === 'title' && (
+      {hud.phase === 'title' && !showGenderSelect && (
         <StartOverlay
           levelId={hud.levelId}
           seed={hud.seed}
           env={hud.env}
           bestScore={bestScore}
-          onStart={() => {
-            engineRef.current?.startGame();
-            setShowBriefing(true);
-          }}
+          onStart={() => setShowGenderSelect(true)}
           onRandomize={() => {
             const next = generateLevel(hud.levelId);
             engineRef.current?.setLevelPreview(next);
           }}
           onOpenLeaderboard={() => setShowLeaderboard(true)}
+        />
+      )}
+
+      {/* Gender Selection Modal (Left: Male, Right: Female Coming Soon) */}
+      {showGenderSelect && (
+        <GenderSelectModal
+          onSelectMale={() => {
+            setShowGenderSelect(false);
+            engineRef.current?.startGame();
+            setShowBriefing(true);
+          }}
         />
       )}
 

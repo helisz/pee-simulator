@@ -167,31 +167,40 @@ export function GameOverModal({
             </div>
           </div>
 
-          {/* Actions rendered inside left column on mobile landscape */}
-          <div className="hidden flex-col gap-1.5 [@media(orientation:landscape)_and_(max-height:540px)]:flex">
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={onRetry}
-                className="btn-secondary flex items-center justify-center gap-1 py-2 text-xs font-black"
-              >
-                <RotateCcw className="h-3.5 w-3.5" />
-                重挑战
-              </button>
-              <button
-                type="button"
-                onClick={onNext}
-                className="btn-primary flex items-center justify-center gap-1 py-2 text-xs font-black"
-              >
-                下一关
-                <ArrowRight className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          </div>
+          {/* Leaderboard link inside left column on mobile landscape */}
+          <button
+            type="button"
+            onClick={onOpenLeaderboard}
+            className="hidden items-center justify-center gap-1 py-0.5 text-[11px] font-bold text-[#435763] underline-offset-2 hover:text-[#2B3A42] hover:underline [@media(orientation:landscape)_and_(max-height:540px)]:flex"
+          >
+            <Trophy className="h-3 w-3" />
+            历史快照榜单（{hud.seed}）
+          </button>
         </div>
 
-        {/* Right column on mobile landscape: Incident Map + Health Education */}
+        {/* Right column on mobile landscape: Action buttons ABOVE Incident Map + Health Education */}
         <div className="flex flex-col gap-2">
+          <div className="grid grid-cols-2 gap-2 sm:gap-2.5">
+            <button
+              id="btn-retry-level"
+              type="button"
+              onClick={onRetry}
+              className="btn-secondary flex items-center justify-center gap-1.5 py-2 text-xs font-black sm:py-2.5 sm:text-sm"
+            >
+              <RotateCcw className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+              重挑战本关
+            </button>
+            <button
+              id="btn-next-level"
+              type="button"
+              onClick={onNext}
+              className="btn-primary flex items-center justify-center gap-1.5 py-2 text-xs font-black sm:py-2.5 sm:text-sm"
+            >
+              直接下一关
+              <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+            </button>
+          </div>
+
           <div className="border-2 border-[#2B3A42] bg-[#F4F1E6]/70 p-2">
             <IncidentMap incident={hud.incident} />
           </div>
@@ -235,34 +244,11 @@ export function GameOverModal({
               </div>
             </div>
           )}
-        </div>
 
-        {/* Standard bottom actions for desktop & portrait */}
-        <div className="flex flex-col gap-1.5 [@media(orientation:landscape)_and_(max-height:540px)]:hidden">
-          <div className="grid grid-cols-2 gap-2.5">
-            <button
-              id="btn-retry-level"
-              type="button"
-              onClick={onRetry}
-              className="btn-secondary flex items-center justify-center gap-1.5 py-2.5 text-sm font-black"
-            >
-              <RotateCcw className="h-4 w-4" />
-              重挑战本关
-            </button>
-            <button
-              id="btn-next-level"
-              type="button"
-              onClick={onNext}
-              className="btn-primary flex items-center justify-center gap-1.5 py-2.5 text-sm font-black"
-            >
-              直接下一关
-              <ArrowRight className="h-4 w-4" />
-            </button>
-          </div>
           <button
             type="button"
             onClick={onOpenLeaderboard}
-            className="flex items-center justify-center gap-1 py-1 text-xs font-bold text-[#435763] underline-offset-2 hover:text-[#2B3A42] hover:underline"
+            className="flex items-center justify-center gap-1 py-0.5 text-xs font-bold text-[#435763] underline-offset-2 hover:text-[#2B3A42] hover:underline [@media(orientation:landscape)_and_(max-height:540px)]:hidden"
           >
             <Trophy className="h-3.5 w-3.5" />
             查看历史快照榜单（种子：{hud.seed}）

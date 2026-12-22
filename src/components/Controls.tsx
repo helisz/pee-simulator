@@ -10,6 +10,7 @@ interface ControlsProps {
   pitchDeg: number;
   yawDeg: number;
   isMorningWood: boolean;
+  fireCountdown: number;
   onBeginFiring: () => void;
   onMoveChange: (mx: number, mz: number) => void;
   onAimChange: (pitchDeg: number, yawDeg?: number, fromTouch?: boolean) => void;
@@ -37,6 +38,7 @@ export function Controls({
   inputMode,
   pitchDeg,
   yawDeg,
+  fireCountdown,
   onBeginFiring,
   onMoveChange,
   onAimChange,
@@ -249,8 +251,8 @@ export function Controls({
         </span>
       </div>
 
-      {/* Bottom-Right Start Firing Button (only during 'aiming' paused phase) */}
-      {isAiming && (
+      {/* Bottom-Right Start Firing Button (only during 'aiming' paused phase before 3-2-1) */}
+      {isAiming && fireCountdown <= 0 && (
         <div className="pointer-events-none fixed bottom-3 right-3 z-30 sm:bottom-5 sm:right-5">
           <button
             id="btn-begin-firing"

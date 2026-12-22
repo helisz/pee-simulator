@@ -153,6 +153,7 @@ export interface HudSnapshot {
   cleanliness: number; // 0..100
   elapsedSec: number;
   timeLimitSec: number;
+  fireCountdown: number; // 0 when idle, >0 during rapid 1s 3-2-1 countdown
   playerPitchDeg: number;
   actualPitchDeg: number;
   playerYawDeg: number;

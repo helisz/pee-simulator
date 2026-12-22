@@ -118,6 +118,7 @@ export class GameEngine {
   private accumulator = 0;
   private timeSec = 0;
   private elapsedSec = 0;
+  private fireCountdown = 0;
   private emitAccumulator = 0;
   private hudEmitAccumulator = 0;
   private hitTextCooldown = 0;
@@ -363,9 +364,9 @@ export class GameEngine {
   }
 
   public beginFiring(): void {
-    if (this.phase !== 'aiming') return;
+    if (this.phase !== 'aiming' || this.fireCountdown > 0) return;
     this.sound.unlock();
-    this.phase = 'playing';
+    this.fireCountdown = 1.0;
     this.mousePitchTarget = null;
     this.mouseYawTarget = null;
     this.pushHudSnapshot();
@@ -535,6 +536,7 @@ export class GameEngine {
     this.hitsGood = 0;
     this.hitsMiss = 0;
     this.elapsedSec = 0;
+    this.fireCountdown = 0;
     this.emitAccumulator = 0;
     this.hitTextCooldown = 0;
     this.sparkFlash = 0;
@@ -621,6 +623,18 @@ export class GameEngine {
       );
 
       this.actualPitchDeg = this.playerPitchDeg;
+
+      if (this.fireCountdown > 0) {
+        const prevStep = Math.ceil(this.fireCountdown * 3);
+        this.fireCountdown = Math.max(0, this.fireCountdown - dt);
+        const nextStep = Math.ceil(this.fireCountdown * 3);
+        if (this.fireCountdown <= 0) {
+          this.phase = 'playing';
+          this.pushHudSnapshot();
+        } else if (nextStep !== prevStep) {
+          this.pushHudSnapshot();
+        }
+      }
     } else if (this.phase === 'playing') {
       this.accumulator += dt;
       while (this.accumulator >= WORLD.fixedDt) {
@@ -1475,6 +1489,7 @@ export class GameEngine {
       cleanliness: Math.round(this.cleanliness),
       elapsedSec: this.elapsedSec,
       timeLimitSec: WORLD.timeLimitSec,
+      fireCountdown: this.fireCountdown,
       playerPitchDeg: Math.round(this.playerPitchDeg),
       actualPitchDeg: Math.round(this.actualPitchDeg),
       playerYawDeg: Math.round(this.playerYawDeg),
@@ -2104,11 +2119,11 @@ export class GameEngine {
   } {
     const isElder = this.level.env.age >= 65;
     const isMorningWood = this.level.env.traits.includes('MORNING_WOOD');
-    // Shoulder socket in world meters (matches 1.5x scaled charNormalTorso / charElderTorso)
+    // Shoulder socket in world meters (aligned flush with 1.5x scaled charNormalTorso / charElderTorso)
     const leanX = isMorningWood ? -0.07 : 0;
     const shoulder = {
-      x: this.playerX + (isElder ? 0.145 : 0.135) + leanX,
-      y: this.playerY + (isElder ? 1.36 : 1.46),
+      x: this.playerX + (isElder ? 0.135 : 0.125) + leanX,
+      y: this.playerY + (isElder ? 1.445 : 1.545),
       z: this.playerZ,
     };
 

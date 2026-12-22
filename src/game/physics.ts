@@ -217,92 +217,92 @@ export function evaluateDiseaseModifiers(
   for (const d of diseases) {
     switch (d) {
       case 'MORNING_ADHESION':
-        if (volumeRatio > 0.75) {
+        if (volumeRatio > 0.78) {
           mod.bifurcate = true;
-          mod.yawOffset += 5.5;
+          mod.yawOffset += 3.2;
         }
         break;
       case 'POST_EJAC_RESIDUE':
-        if (volumeRatio > 0.7) {
+        if (volumeRatio > 0.74) {
           mod.bifurcate = true;
-          mod.scatterDeg += 4.5;
+          mod.scatterDeg += 2.2;
         }
         break;
       case 'DEHYDRATION':
-        mod.speedMult *= 0.82;
-        mod.dripThreshold = Math.max(mod.dripThreshold, 0.24);
+        mod.speedMult *= 0.88;
+        mod.dripThreshold = Math.max(mod.dripThreshold, 0.21);
         mod.isDarkUrine = true;
         break;
       case 'OVERFULL_BLADDER':
         if (volumeRatio > 0.85) {
-          mod.speedMult *= 1.24;
+          mod.speedMult *= 1.16;
         } else {
-          mod.speedMult *= 0.92 + Math.sin(timeSec * 3.8) * 0.14;
+          mod.speedMult *= 0.95 + Math.sin(timeSec * 3.2) * 0.08;
         }
         break;
       case 'PROLONGED_SITTING':
-        mod.speedMult *= 0.92;
-        mod.yawOffset += 3.8;
+        mod.speedMult *= 0.94;
+        mod.yawOffset += 2.4;
         break;
       case 'URETHRITIS':
         mod.bifurcate = true;
-        mod.scatterDeg += 3.8;
-        if (Math.sin(timeSec * 7.5) > 0.82) {
-          mod.pitchOffset += Math.sin(timeSec * 36) * 5.5;
+        mod.scatterDeg += 2.0;
+        if (Math.sin(timeSec * 7.0) > 0.86) {
+          mod.pitchOffset += Math.sin(timeSec * 32) * 3.2;
         }
         break;
       case 'URETHRAL_STRICTURE':
-        mod.speedMult *= 0.75;
+        mod.speedMult *= 0.82;
         mod.bifurcate = true;
-        mod.radiusScale = Math.min(mod.radiusScale, 0.72);
+        mod.radiusScale = Math.min(mod.radiusScale, 0.78);
         break;
       case 'MEATAL_CYST': {
-        const cycle = timeSec % 2.4;
-        if (cycle < 0.48) {
-          mod.yawOffset += 8.5;
-          mod.pitchOffset += 4.5;
+        const cycle = timeSec % 2.8;
+        if (cycle < 0.4) {
+          mod.yawOffset += 5.0;
+          mod.pitchOffset += 2.8;
           mod.bifurcate = true;
-        } else if (cycle < 0.78) {
+        } else if (cycle < 0.65) {
           mod.bifurcate = true;
         }
         break;
       }
       case 'URETHRAL_STONE': {
-        const cycle = timeSec % 2.8;
-        if (cycle < 0.36) {
+        const cycle = timeSec % 3.2;
+        if (cycle < 0.26) {
           mod.blocked = true;
-        } else if (cycle < 0.78) {
-          mod.yawOffset -= 9.5;
-          mod.pitchOffset += 5.0;
+        } else if (cycle < 0.62) {
+          mod.yawOffset -= 5.5;
+          mod.pitchOffset += 3.0;
           mod.bifurcate = true;
         }
         break;
       }
       case 'PROSTATITIS':
-        mod.speedMult *= 0.8;
-        mod.scatterDeg += 3.5;
+        mod.speedMult *= 0.86;
+        mod.scatterDeg += 1.9;
         mod.bifurcate = true;
         break;
       case 'BPH':
-        mod.speedMult *= 0.72;
-        mod.dripThreshold = Math.max(mod.dripThreshold, 0.28);
-        mod.radiusScale = Math.min(mod.radiusScale, 0.76);
+        mod.speedMult *= 0.8;
+        mod.dripThreshold = Math.max(mod.dripThreshold, 0.24);
+        mod.radiusScale = Math.min(mod.radiusScale, 0.8);
         break;
       case 'PHIMOSIS':
-        mod.scatterDeg += 7.5;
+        mod.scatterDeg += 3.8;
         mod.bifurcate = true;
         break;
       case 'BALANITIS':
-        mod.pitchOffset += Math.sin(timeSec * 2.1) * 4.5;
-        mod.yawOffset += Math.cos(timeSec * 1.8) * 5.5;
+        mod.pitchOffset += Math.sin(timeSec * 2.0) * 2.8;
+        mod.yawOffset += Math.cos(timeSec * 1.7) * 3.4;
         break;
       case 'HYPOSPADIAS':
-        mod.pitchOffset -= 11.0;
-        mod.yawOffset += 3.5;
+        mod.pitchOffset -= 7.5;
+        mod.yawOffset += 2.0;
         break;
       case 'NEUROGENIC_BLADDER':
-        mod.speedMult *= 0.78;
-        if (timeSec % 1.5 < 0.24) {
+        mod.speedMult *= 0.84;
+        if (timeSec % 1.8 < 0.18) {
           mod.blocked = true;
         }
         break;
@@ -310,7 +310,8 @@ export function evaluateDiseaseModifiers(
   }
 
   // Keep stacked diseases playable instead of collapsing velocity to zero
-  mod.speedMult = Math.max(0.56, Math.min(1.42, mod.speedMult));
+  mod.speedMult = Math.max(0.68, Math.min(1.32, mod.speedMult));
+  mod.scatterDeg = Math.min(5.2, mod.scatterDeg);
   return mod;
 }
 
@@ -351,7 +352,7 @@ export function computeLaunchVelocity(
   }
 
   // 1. Linear age pressure factor (GDD L162)
-  const ageFactor = Math.max(0.45, 1.25 - ((age - 18) / 67) * 0.75);
+  const ageFactor = Math.max(0.55, 1.22 - ((age - 18) / 67) * 0.65);
 
   // 2. Piecewise volume pressure curve (GDD L165-L174)
   const dripCut = dMod.dripThreshold;
@@ -368,22 +369,22 @@ export function computeLaunchVelocity(
     }
   }
 
-  // 3. Final speed & angles (GDD L177-L189) — slightly gentler morning wood boost for fairer play
-  const morningBoost = isMorningWood ? 1.42 : 1.0;
+  // 3. Final speed & angles (GDD L177-L189) — softened jitter & scatter for fairer overall difficulty
+  const morningBoost = isMorningWood ? 1.35 : 1.0;
   const speed = 3.6 * ageFactor * curve * morningBoost * dMod.speedMult;
 
-  const shiverOffset = isShivering ? Math.sin(timeSec * 48) * 12 : 0;
-  const drunkOffset = isDrunk ? Math.sin(timeSec * 2.6) * 6.5 : 0;
-  const drunkYawOffset = isDrunk ? Math.cos(timeSec * 2.1) * 5.0 : 0;
+  const shiverOffset = isShivering ? Math.sin(timeSec * 44) * 7.5 : 0;
+  const drunkOffset = isDrunk ? Math.sin(timeSec * 2.4) * 4.2 : 0;
+  const drunkYawOffset = isDrunk ? Math.cos(timeSec * 2.0) * 3.2 : 0;
   const ageJitter =
-    includeRandomJitter && age >= 65 ? (Math.random() - 0.5) * 5.0 : 0;
+    includeRandomJitter && age >= 65 ? (Math.random() - 0.5) * 3.0 : 0;
   const scatterPitch =
     includeRandomJitter && dMod.scatterDeg > 0
-      ? (Math.random() - 0.5) * 2 * dMod.scatterDeg
+      ? (Math.random() - 0.5) * 1.4 * dMod.scatterDeg
       : 0;
   const scatterYaw =
     includeRandomJitter && dMod.scatterDeg > 0
-      ? (Math.random() - 0.5) * 2.2 * dMod.scatterDeg
+      ? (Math.random() - 0.5) * 1.5 * dMod.scatterDeg
       : 0;
 
   const finalPitchDeg = Math.max(
