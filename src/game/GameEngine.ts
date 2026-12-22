@@ -31,7 +31,7 @@ import {
   stepPhysics,
   stepSplashes,
 } from './physics';
-import { SoundEngine } from './audio';
+import { soundEngine } from './audio';
 import { createStarterLevel, generateLevel } from './random';
 import { computeGoldenPoints } from './storage';
 import {
@@ -61,7 +61,7 @@ export class GameEngine {
   private containerEl: HTMLElement | null = null;
   private destroyed = false;
   private callbacks: EngineCallbacks;
-  private sound = new SoundEngine();
+  private sound = soundEngine;
 
   // Pixi layers
   private worldLayer = new Container();
@@ -174,6 +174,7 @@ export class GameEngine {
   private onResizeBound = () => this.handleResize();
   private onKeyDownBound = (e: KeyboardEvent) => this.handleKeyDown(e);
   private onKeyUpBound = (e: KeyboardEvent) => this.handleKeyUp(e);
+  private onPointerDownBound = (e: PointerEvent) => this.handlePointerDown(e);
 
   constructor(callbacks: EngineCallbacks) {
     this.callbacks = callbacks;
@@ -191,6 +192,7 @@ export class GameEngine {
     window.addEventListener('resize', this.onResizeBound);
     window.addEventListener('keydown', this.onKeyDownBound);
     window.addEventListener('keyup', this.onKeyUpBound);
+    window.addEventListener('pointerdown', this.onPointerDownBound);
 
     try {
       const app = new Application();
@@ -366,6 +368,7 @@ export class GameEngine {
     window.removeEventListener('resize', this.onResizeBound);
     window.removeEventListener('keydown', this.onKeyDownBound);
     window.removeEventListener('keyup', this.onKeyUpBound);
+    window.removeEventListener('pointerdown', this.onPointerDownBound);
     if (this.fallbackRafId !== null) {
       cancelAnimationFrame(this.fallbackRafId);
       this.fallbackRafId = null;
@@ -380,12 +383,14 @@ export class GameEngine {
     }
     this.fallbackCanvas = null;
     this.fallbackCtx = null;
+    this.sound.destroy();
   }
 
   // ---- Public control API ----
 
   public startGame(level?: LevelConfig): void {
     this.sound.unlock();
+    this.sound.playStart();
     this.level = level ?? this.level;
     this.resetRoundState();
     this.phase = 'aiming';
@@ -396,6 +401,7 @@ export class GameEngine {
     if (this.phase !== 'aiming' || this.fireCountdown > 0) return;
     this.sound.unlock();
     this.fireCountdown = 1.0;
+    this.sound.playCountdownTick(false);
     this.mousePitchTarget = null;
     this.mouseYawTarget = null;
     this.pushHudSnapshot();
@@ -403,6 +409,7 @@ export class GameEngine {
 
   public retrySameLevel(): void {
     this.sound.unlock();
+    this.sound.playStart();
     this.resetRoundState();
     this.phase = 'aiming';
     this.pushHudSnapshot();
@@ -410,6 +417,7 @@ export class GameEngine {
 
   public nextRandomLevel(): void {
     this.sound.unlock();
+    this.sound.playStart();
     this.level = generateLevel(this.level.levelId + 1);
     this.resetRoundState();
     this.phase = 'aiming';
@@ -418,6 +426,7 @@ export class GameEngine {
 
   public replaySeed(levelId: number, seed: string): void {
     this.sound.unlock();
+    this.sound.playStart();
     this.level = generateLevel(levelId, seed);
     this.resetRoundState();
     this.phase = 'aiming';
@@ -455,6 +464,12 @@ export class GameEngine {
   public toggleMute(): void {
     this.sound.unlock();
     this.sound.toggleMute();
+    this.pushHudSnapshot();
+  }
+
+  public toggleMusic(): void {
+    this.sound.unlock();
+    this.sound.toggleMusicMuted();
     this.pushHudSnapshot();
   }
 
@@ -523,6 +538,7 @@ export class GameEngine {
     }
     if (this.paused === paused) return;
     this.paused = paused;
+    this.sound.playPauseToggle(paused);
     if (paused) {
       this.keys.clear();
       this.joyMoveX = 0;
@@ -639,6 +655,7 @@ export class GameEngine {
   }
 
   private handleKeyDown(e: KeyboardEvent): void {
+    this.sound.unlock();
     const code = e.code;
     if (code === 'Escape' && (this.phase === 'aiming' || this.phase === 'playing')) {
       e.preventDefault();
@@ -669,6 +686,14 @@ export class GameEngine {
 
   private handleKeyUp(e: KeyboardEvent): void {
     this.keys.delete(e.code);
+  }
+
+  private handlePointerDown(e: PointerEvent): void {
+    this.sound.unlock();
+    const target = e.target as Element | null;
+    if (target?.closest?.('button, a')) {
+      this.sound.playUiClick();
+    }
   }
 
   private frame(dt: number): void {
@@ -707,9 +732,11 @@ export class GameEngine {
         this.fireCountdown = Math.max(0, this.fireCountdown - dt);
         const nextStep = Math.ceil(this.fireCountdown * 3);
         if (this.fireCountdown <= 0) {
+          this.sound.playLaunch();
           this.phase = 'playing';
           this.pushHudSnapshot();
         } else if (nextStep !== prevStep) {
+          this.sound.playCountdownTick(nextStep <= 1);
           this.pushHudSnapshot();
         }
       }
@@ -1219,9 +1246,18 @@ export class GameEngine {
   }
 
   private addStyle(delta: number): void {
+    const prevRank = this.getStyleRank(this.styleMeter);
     this.styleMeter = Math.max(0, Math.min(599.9, this.styleMeter + delta));
     if (this.styleMeter > this.maxStyleMeter) {
       this.maxStyleMeter = this.styleMeter;
+    }
+    const nextRank = this.getStyleRank(this.styleMeter);
+    if (nextRank !== prevRank) {
+      const prevIdx = STYLE_RANKS.findIndex((r) => r.rank === prevRank);
+      const nextIdx = STYLE_RANKS.findIndex((r) => r.rank === nextRank);
+      if (nextIdx > prevIdx) {
+        this.sound.playRankUp();
+      }
     }
   }
 
@@ -1638,6 +1674,7 @@ export class GameEngine {
         ceilingHits: this.ceilingHits,
       },
       muted: this.sound.isMuted(),
+      musicMuted: this.sound.isMusicMuted(),
     });
   }
 

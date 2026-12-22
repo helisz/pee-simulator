@@ -174,4 +174,5 @@ export interface HudSnapshot {
   gameOver: GameOverInfo | null;
   incident: IncidentSnapshot;
   muted: boolean;
+  musicMuted: boolean;
 }

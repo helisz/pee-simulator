@@ -13,6 +13,7 @@ import {
   ShoppingBag,
   BookOpen,
   RefreshCw,
+  Music,
 } from 'lucide-react';
 import type { InputMode } from '../types/game';
 import { PaperPins } from './PaperPins';
@@ -21,10 +22,12 @@ interface StartOverlayProps {
   walletPoints: number;
   inputMode: InputMode;
   muted: boolean;
+  musicMuted: boolean;
   onStart: () => void;
   onOpenLeaderboard: () => void;
   onOpenInputModal: () => void;
   onToggleMute: () => void;
+  onToggleMusic: () => void;
 }
 
 const BASE = import.meta.env.BASE_URL || '/';
@@ -33,10 +36,12 @@ export function StartOverlay({
   walletPoints,
   inputMode,
   muted,
+  musicMuted,
   onStart,
   onOpenLeaderboard,
   onOpenInputModal,
   onToggleMute,
+  onToggleMusic,
 }: StartOverlayProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -191,7 +196,21 @@ export function StartOverlay({
                 ) : (
                   <Volume2 className="h-4 w-4 shrink-0" />
                 )}
-                <span>{muted ? '开启音效' : '静音'}</span>
+                <span>{muted ? '开启音效' : '音效静音'}</span>
+              </button>
+
+              <button
+                id="btn-home-music"
+                type="button"
+                onClick={onToggleMusic}
+                className="btn-paper flex items-center gap-2 bg-[#FFFDF7] px-3 py-2.5 text-left text-xs font-black text-[#2B3A42] hover:bg-[#F4F1E6]"
+              >
+                {musicMuted ? (
+                  <Music className="h-4 w-4 shrink-0 text-[#FF5E3A]" />
+                ) : (
+                  <Music className="h-4 w-4 shrink-0" />
+                )}
+                <span>{musicMuted ? '开启音乐' : '关闭音乐'}</span>
               </button>
 
               <div

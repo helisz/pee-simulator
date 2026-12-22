@@ -9,6 +9,7 @@ import {
   Home,
   Coins,
   Pause,
+  Music,
 } from 'lucide-react';
 import type { InputMode } from '../types/game';
 import { PaperPins } from './PaperPins';
@@ -17,12 +18,14 @@ interface PauseModalProps {
   walletPoints: number;
   inputMode: InputMode;
   muted: boolean;
+  musicMuted: boolean;
   levelId: number;
   onResume: () => void;
   onRestart: () => void;
   onOpenInputModal: () => void;
   onOpenLeaderboard: () => void;
   onToggleMute: () => void;
+  onToggleMusic: () => void;
   onReturnHome: () => void;
 }
 
@@ -30,12 +33,14 @@ export function PauseModal({
   walletPoints,
   inputMode,
   muted,
+  musicMuted,
   levelId,
   onResume,
   onRestart,
   onOpenInputModal,
   onOpenLeaderboard,
   onToggleMute,
+  onToggleMusic,
   onReturnHome,
 }: PauseModalProps) {
   return (
@@ -133,14 +138,28 @@ export function PauseModal({
             ) : (
               <Volume2 className="h-4 w-4 shrink-0" />
             )}
-            <span>{muted ? '开启音效' : '静音'}</span>
+            <span>{muted ? '开启音效' : '音效静音'}</span>
+          </button>
+
+          <button
+            id="btn-pause-music"
+            type="button"
+            onClick={onToggleMusic}
+            className="btn-paper flex items-center gap-2 bg-[#FFFDF7] px-3 py-2.5 text-left text-xs font-black text-[#2B3A42] hover:bg-[#F4F1E6]"
+          >
+            {musicMuted ? (
+              <Music className="h-4 w-4 shrink-0 text-[#FF5E3A]" />
+            ) : (
+              <Music className="h-4 w-4 shrink-0" />
+            )}
+            <span>{musicMuted ? '开启音乐' : '关闭音乐'}</span>
           </button>
 
           <button
             id="btn-pause-home"
             type="button"
             onClick={onReturnHome}
-            className="btn-paper flex items-center gap-2 bg-[#FFF5F5] px-3 py-2.5 text-left text-xs font-black text-[#C92A2A] hover:bg-[#FFE3E3]"
+            className="btn-paper col-span-2 flex items-center justify-center gap-2 bg-[#FFF5F5] px-3 py-2.5 text-left text-xs font-black text-[#C92A2A] hover:bg-[#FFE3E3]"
           >
             <Home className="h-4 w-4 shrink-0" />
             <span>返回主界面</span>

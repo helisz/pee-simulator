@@ -111,10 +111,12 @@ export function App() {
           walletPoints={walletPoints}
           inputMode={inputMode}
           muted={hud.muted}
+          musicMuted={hud.musicMuted}
           onStart={() => setShowGenderSelect(true)}
           onOpenLeaderboard={() => setShowLeaderboard(true)}
           onOpenInputModal={() => setShowInputModal(true)}
           onToggleMute={() => engineRef.current?.toggleMute()}
+          onToggleMusic={() => engineRef.current?.toggleMusic()}
         />
       )}
 
@@ -176,6 +178,7 @@ export function App() {
           walletPoints={walletPoints}
           inputMode={inputMode}
           muted={hud.muted}
+          musicMuted={hud.musicMuted}
           levelId={hud.levelId}
           onResume={() => engineRef.current?.setPaused(false)}
           onRestart={() => {
@@ -185,6 +188,7 @@ export function App() {
           onOpenInputModal={() => setShowInputModal(true)}
           onOpenLeaderboard={() => setShowLeaderboard(true)}
           onToggleMute={() => engineRef.current?.toggleMute()}
+          onToggleMusic={() => engineRef.current?.toggleMusic()}
           onReturnHome={() => {
             engineRef.current?.setPaused(false);
             setShowBriefing(false);
