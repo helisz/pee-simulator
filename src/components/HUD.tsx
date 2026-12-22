@@ -140,7 +140,7 @@ export function HUD({
             </div>
           </div>
 
-          <div className="flex w-56 items-center justify-between gap-2 md:w-80">
+          <div className="flex w-56 items-center justify-between gap-2 pl-3 md:w-80 md:pl-5">
             <div
               key={scoreBump}
               className={`inline-flex items-baseline gap-1.5 tabular-nums ${
@@ -293,7 +293,7 @@ export function HUD({
             </div>
           </div>
         </div>
-        <div className="flex items-center justify-between gap-2 px-0.5">
+        <div className="flex items-center justify-between gap-2 pl-4 pr-1">
           <div
             key={`m-${scoreBump}`}
             className={`inline-flex items-baseline gap-1.5 tabular-nums ${
