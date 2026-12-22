@@ -94,12 +94,13 @@ export function App() {
         />
       )}
 
-      {/* Pre-level Negative Effects Briefing Modal */}
+      {/* Pre-level Negative Effects & Disease 3-Pick-1 Briefing Modal */}
       {hud.phase === 'aiming' && showBriefing && (
         <LevelBriefingModal
           levelId={hud.levelId}
           seed={hud.seed}
           env={hud.env}
+          onSelectDisease={(id) => engineRef.current?.selectDisease(id)}
           onConfirm={() => setShowBriefing(false)}
         />
       )}

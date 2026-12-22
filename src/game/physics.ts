@@ -1,3 +1,4 @@
+import type { DiseaseId } from '../types/game';
 import { WORLD } from './constants';
 
 export interface UrineParticle {
@@ -178,7 +179,139 @@ export interface EmitterParams {
   isShivering: boolean;
   hasBifurcation: boolean;
   isDrunk: boolean;
+  diseases?: DiseaseId[];
   timeSec: number;
+}
+
+export interface DiseasePhysicsModifiers {
+  speedMult: number;
+  pitchOffset: number;
+  yawOffset: number;
+  scatterDeg: number;
+  bifurcate: boolean;
+  blocked: boolean;
+  dripThreshold: number;
+  radiusScale: number;
+  isDarkUrine: boolean;
+}
+
+export function evaluateDiseaseModifiers(
+  diseases: DiseaseId[] | undefined,
+  volumeRatio: number,
+  timeSec: number
+): DiseasePhysicsModifiers {
+  const mod: DiseasePhysicsModifiers = {
+    speedMult: 1,
+    pitchOffset: 0,
+    yawOffset: 0,
+    scatterDeg: 0,
+    bifurcate: false,
+    blocked: false,
+    dripThreshold: 0.15,
+    radiusScale: 1,
+    isDarkUrine: false,
+  };
+
+  if (!diseases || diseases.length === 0) return mod;
+
+  for (const d of diseases) {
+    switch (d) {
+      case 'MORNING_ADHESION':
+        if (volumeRatio > 0.75) {
+          mod.bifurcate = true;
+          mod.yawOffset += 5.5;
+        }
+        break;
+      case 'POST_EJAC_RESIDUE':
+        if (volumeRatio > 0.7) {
+          mod.bifurcate = true;
+          mod.scatterDeg += 4.5;
+        }
+        break;
+      case 'DEHYDRATION':
+        mod.speedMult *= 0.82;
+        mod.dripThreshold = Math.max(mod.dripThreshold, 0.24);
+        mod.isDarkUrine = true;
+        break;
+      case 'OVERFULL_BLADDER':
+        if (volumeRatio > 0.85) {
+          mod.speedMult *= 1.24;
+        } else {
+          mod.speedMult *= 0.92 + Math.sin(timeSec * 3.8) * 0.14;
+        }
+        break;
+      case 'PROLONGED_SITTING':
+        mod.speedMult *= 0.92;
+        mod.yawOffset += 3.8;
+        break;
+      case 'URETHRITIS':
+        mod.bifurcate = true;
+        mod.scatterDeg += 3.8;
+        if (Math.sin(timeSec * 7.5) > 0.82) {
+          mod.pitchOffset += Math.sin(timeSec * 36) * 5.5;
+        }
+        break;
+      case 'URETHRAL_STRICTURE':
+        mod.speedMult *= 0.75;
+        mod.bifurcate = true;
+        mod.radiusScale = Math.min(mod.radiusScale, 0.72);
+        break;
+      case 'MEATAL_CYST': {
+        const cycle = timeSec % 2.4;
+        if (cycle < 0.48) {
+          mod.yawOffset += 8.5;
+          mod.pitchOffset += 4.5;
+          mod.bifurcate = true;
+        } else if (cycle < 0.78) {
+          mod.bifurcate = true;
+        }
+        break;
+      }
+      case 'URETHRAL_STONE': {
+        const cycle = timeSec % 2.8;
+        if (cycle < 0.36) {
+          mod.blocked = true;
+        } else if (cycle < 0.78) {
+          mod.yawOffset -= 9.5;
+          mod.pitchOffset += 5.0;
+          mod.bifurcate = true;
+        }
+        break;
+      }
+      case 'PROSTATITIS':
+        mod.speedMult *= 0.8;
+        mod.scatterDeg += 3.5;
+        mod.bifurcate = true;
+        break;
+      case 'BPH':
+        mod.speedMult *= 0.72;
+        mod.dripThreshold = Math.max(mod.dripThreshold, 0.28);
+        mod.radiusScale = Math.min(mod.radiusScale, 0.76);
+        break;
+      case 'PHIMOSIS':
+        mod.scatterDeg += 7.5;
+        mod.bifurcate = true;
+        break;
+      case 'BALANITIS':
+        mod.pitchOffset += Math.sin(timeSec * 2.1) * 4.5;
+        mod.yawOffset += Math.cos(timeSec * 1.8) * 5.5;
+        break;
+      case 'HYPOSPADIAS':
+        mod.pitchOffset -= 11.0;
+        mod.yawOffset += 3.5;
+        break;
+      case 'NEUROGENIC_BLADDER':
+        mod.speedMult *= 0.78;
+        if (timeSec % 1.5 < 0.24) {
+          mod.blocked = true;
+        }
+        break;
+    }
+  }
+
+  // Keep stacked diseases playable instead of collapsing velocity to zero
+  mod.speedMult = Math.max(0.56, Math.min(1.42, mod.speedMult));
+  return mod;
 }
 
 export interface LaunchResult {
@@ -205,23 +338,30 @@ export function computeLaunchVelocity(
     isMorningWood,
     isShivering,
     isDrunk,
+    diseases,
     timeSec,
   } = params;
 
   const allowCutoff = options?.allowCutoff ?? true;
   const includeRandomJitter = options?.includeRandomJitter ?? true;
+  const dMod = evaluateDiseaseModifiers(diseases, volumeRatio, timeSec);
+
+  if (allowCutoff && dMod.blocked) {
+    return null;
+  }
 
   // 1. Linear age pressure factor (GDD L162)
   const ageFactor = Math.max(0.45, 1.25 - ((age - 18) / 67) * 0.75);
 
   // 2. Piecewise volume pressure curve (GDD L165-L174)
+  const dripCut = dMod.dripThreshold;
   let curve = 0.55;
   if (volumeRatio > 0.85) {
     curve = 1.0 + ((volumeRatio - 0.85) / 0.15) * 0.35;
-  } else if (volumeRatio >= 0.15) {
-    curve = 0.55 + ((volumeRatio - 0.15) / 0.7) * 0.45;
+  } else if (volumeRatio >= dripCut) {
+    curve = 0.55 + ((volumeRatio - dripCut) / Math.max(0.1, 0.85 - dripCut)) * 0.45;
   } else {
-    curve = 0.18 + (volumeRatio / 0.15) * 0.37;
+    curve = 0.18 + (volumeRatio / Math.max(0.05, dripCut)) * 0.37;
     // Ending drip cutoff
     if (allowCutoff && Math.sin(timeSec * 22) > 0.2) {
       return null;
@@ -230,19 +370,31 @@ export function computeLaunchVelocity(
 
   // 3. Final speed & angles (GDD L177-L189) — slightly gentler morning wood boost for fairer play
   const morningBoost = isMorningWood ? 1.42 : 1.0;
-  const speed = 3.6 * ageFactor * curve * morningBoost;
+  const speed = 3.6 * ageFactor * curve * morningBoost * dMod.speedMult;
 
   const shiverOffset = isShivering ? Math.sin(timeSec * 48) * 12 : 0;
   const drunkOffset = isDrunk ? Math.sin(timeSec * 2.6) * 6.5 : 0;
   const drunkYawOffset = isDrunk ? Math.cos(timeSec * 2.1) * 5.0 : 0;
   const ageJitter =
     includeRandomJitter && age >= 65 ? (Math.random() - 0.5) * 5.0 : 0;
+  const scatterPitch =
+    includeRandomJitter && dMod.scatterDeg > 0
+      ? (Math.random() - 0.5) * 2 * dMod.scatterDeg
+      : 0;
+  const scatterYaw =
+    includeRandomJitter && dMod.scatterDeg > 0
+      ? (Math.random() - 0.5) * 2.2 * dMod.scatterDeg
+      : 0;
 
   const finalPitchDeg = Math.max(
     -25,
-    Math.min(78, playerPitchDeg + shiverOffset + drunkOffset + ageJitter)
+    Math.min(
+      78,
+      playerPitchDeg + shiverOffset + drunkOffset + ageJitter + dMod.pitchOffset + scatterPitch
+    )
   );
-  const finalYawDeg = playerYawDeg + shiverOffset * 0.5 + drunkYawOffset;
+  const finalYawDeg =
+    playerYawDeg + shiverOffset * 0.5 + drunkYawOffset + dMod.yawOffset + scatterYaw;
 
   const finalPitchRad = (finalPitchDeg * Math.PI) / 180;
   const finalYawRad = (finalYawDeg * Math.PI) / 180;

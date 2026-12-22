@@ -7,6 +7,36 @@ export type TraitId =
   | 'STRONG_WIND'
   | 'SEAT_DOWN';
 
+export type DiseaseId =
+  | 'MORNING_ADHESION'
+  | 'POST_EJAC_RESIDUE'
+  | 'DEHYDRATION'
+  | 'OVERFULL_BLADDER'
+  | 'PROLONGED_SITTING'
+  | 'URETHRITIS'
+  | 'URETHRAL_STRICTURE'
+  | 'MEATAL_CYST'
+  | 'URETHRAL_STONE'
+  | 'PROSTATITIS'
+  | 'BPH'
+  | 'PHIMOSIS'
+  | 'BALANITIS'
+  | 'HYPOSPADIAS'
+  | 'NEUROGENIC_BLADDER';
+
+export type DiseaseCategory = 'mild' | 'pathological';
+
+export interface DiseaseMeta {
+  id: DiseaseId;
+  name: string;
+  short: string;
+  category: DiseaseCategory;
+  color: string;
+  effectDesc: string;
+  symptoms: string;
+  treatment: string;
+}
+
 export type StyleRank = 'NONE' | 'F' | 'C' | 'B' | 'A' | 'S' | 'SS' | 'SSS';
 
 export type InputMode = 'keyboard' | 'touch';
@@ -38,6 +68,10 @@ export interface EnvSnapshot {
   windSpeed: number; // m/s (-4 ~ 4)
   age: number; // 18 ~ 85
   traits: TraitId[];
+  diseases: DiseaseId[]; // all active diseases (system + chosen)
+  systemDiseases: DiseaseId[]; // 0..2 system-rolled diseases
+  diseaseChoices: DiseaseId[]; // 3 candidates for 3-pick-1 (level >= 2)
+  selectedDisease: DiseaseId | null;
 }
 
 export interface LevelConfig {

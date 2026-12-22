@@ -1,13 +1,23 @@
-import { useEffect } from 'react';
-import { AlertTriangle, Check, Snowflake, Wind } from 'lucide-react';
-import type { EnvSnapshot } from '../types/game';
+import { useEffect, useState } from 'react';
+import {
+  AlertTriangle,
+  Check,
+  Info,
+  Snowflake,
+  Stethoscope,
+  Wind,
+  X,
+} from 'lucide-react';
+import type { DiseaseId, EnvSnapshot } from '../types/game';
 import { PLANETS, TRAIT_META } from '../game/constants';
+import { DISEASE_CATALOG } from '../game/diseases';
 import { PaperPins } from './PaperPins';
 
 interface LevelBriefingModalProps {
   levelId: number;
   seed: string;
   env: EnvSnapshot;
+  onSelectDisease: (id: DiseaseId) => void;
   onConfirm: () => void;
 }
 
@@ -16,19 +26,26 @@ interface BriefingEffect {
   title: string;
   desc: string;
   color: string;
-  kind: 'trait' | 'ice' | 'wind' | 'env';
+  kind: 'trait' | 'ice' | 'wind' | 'env' | 'disease';
+  diseaseId?: DiseaseId;
 }
 
 export function LevelBriefingModal({
   levelId,
   seed,
   env,
+  onSelectDisease,
   onConfirm,
 }: LevelBriefingModalProps) {
+  const [detailDiseaseId, setDetailDiseaseId] = useState<DiseaseId | null>(null);
+
   const planet = PLANETS[env.planet];
   const hasWood = env.traits.includes('MORNING_WOOD');
   const isElder = env.age >= 65;
   const isOldLegend = hasWood && isElder;
+
+  const needsDiseasePick = env.diseaseChoices.length > 0;
+  const canConfirm = !needsDiseasePick || env.selectedDisease !== null;
 
   const effects: BriefingEffect[] = [];
 
@@ -56,6 +73,18 @@ export function LevelBriefingModal({
     });
   }
 
+  for (const dId of env.systemDiseases) {
+    const dMeta = DISEASE_CATALOG[dId];
+    effects.push({
+      id: `sys-${dId}`,
+      title: `系统随机 · ${dMeta.short}`,
+      desc: dMeta.effectDesc,
+      color: dMeta.color,
+      kind: 'disease',
+      diseaseId: dId,
+    });
+  }
+
   if (env.temperature <= 0) {
     effects.push({
       id: 'FREEZE',
@@ -74,15 +103,7 @@ export function LevelBriefingModal({
     });
   }
 
-  if (planet.gravityG < 0.5) {
-    effects.push({
-      id: 'LOW_G',
-      title: `低重力 (${planet.gravityG.toFixed(2)}g)`,
-      desc: '水流飘得非常远，高压发射小心被反作用力推上天',
-      color: '#3B5BDB',
-      kind: 'env',
-    });
-  } else if (planet.gravityG > 1.8) {
+  if (planet.gravityG > 1.8) {
     effects.push({
       id: 'HIGH_G',
       title: `超重压制 (${planet.gravityG.toFixed(2)}g)`,
@@ -94,105 +115,306 @@ export function LevelBriefingModal({
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.code === 'Escape' && detailDiseaseId) {
+        e.preventDefault();
+        e.stopPropagation();
+        setDetailDiseaseId(null);
+        return;
+      }
       if (e.code === 'Enter' || e.code === 'Space') {
         e.preventDefault();
         e.stopPropagation();
-        onConfirm();
+        if (detailDiseaseId) {
+          setDetailDiseaseId(null);
+        } else if (canConfirm) {
+          onConfirm();
+        }
       }
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [onConfirm]);
+  }, [onConfirm, canConfirm, detailDiseaseId]);
+
+  const detailMeta = detailDiseaseId ? DISEASE_CATALOG[detailDiseaseId] : null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#2B3A42]/50 p-3 backdrop-blur-[2px]">
-      <div className="paper-sheet modal-sheet-fit modal-landscape-grid w-full max-w-md p-5 sm:p-6">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#2B3A42]/50 p-2.5 backdrop-blur-[2px] sm:p-4">
+      <div
+        className={`paper-sheet modal-sheet-fit modal-landscape-grid w-full p-4 sm:p-5 ${
+          needsDiseasePick ? 'max-w-xl' : 'max-w-md'
+        }`}
+      >
         <PaperPins size="md" color="#FF5E3A" />
 
-        {/* Left column on mobile landscape */}
-        <div className="flex flex-col items-center text-center">
-          <div className="mb-2 inline-flex items-center gap-1.5 border-2 border-[#2B3A42] bg-[#FFE800] px-2.5 py-0.5 text-[11px] font-black tracking-wider text-[#2B3A42]">
-            <AlertTriangle className="h-3.5 w-3.5 text-[#FF5E3A]" />
-            关卡情报
+        {/* Left column on mobile landscape: Level header + system effects + confirm */}
+        <div className="flex flex-col gap-2">
+          <div className="flex flex-col items-center text-center">
+            <div className="mb-1 inline-flex items-center gap-1.5 border-2 border-[#2B3A42] bg-[#FFE800] px-2.5 py-0.5 text-[11px] font-black tracking-wider text-[#2B3A42]">
+              <AlertTriangle className="h-3.5 w-3.5 text-[#FF5E3A]" />
+              LEVEL {levelId} · 关卡情报
+            </div>
+
+            <h2 className="modal-landscape-compact-title text-xl font-black tracking-tight text-[#2B3A42] sm:text-2xl">
+              {planet.name} ({planet.gravityG.toFixed(2)}g)
+            </h2>
+
+            <p className="modal-landscape-hide-sub mt-0.5 text-[11px] font-bold text-[#435763]">
+              {env.temperature}°C · {env.windSpeed >= 0 ? '→' : '←'}{' '}
+              {Math.abs(env.windSpeed)}m/s · {env.age}岁 · 种子 {seed}
+            </p>
           </div>
 
-          <h2 className="modal-landscape-compact-title text-2xl font-black tracking-tight text-[#2B3A42] sm:text-3xl">
-            L{levelId} · {planet.name}
-          </h2>
+          <div className="flex flex-col gap-1.5">
+            <div className="text-[11px] font-black uppercase tracking-widest text-[#64748B]">
+              本关环境与系统负面 ({effects.length})
+            </div>
 
-          <p className="modal-landscape-hide-sub mt-1 text-xs font-bold text-[#435763]">
-            {planet.gravityG.toFixed(2)}g · {env.temperature}°C ·{' '}
-            {env.windSpeed >= 0 ? '→' : '←'} {Math.abs(env.windSpeed)}m/s ·{' '}
-            {env.age}岁 · 种子 {seed}
-          </p>
+            {effects.length === 0 ? (
+              <div className="border-2 border-[#2B3A42] bg-[#D3F9D8] px-3 py-2 text-center text-xs font-black text-[#2B3A42]">
+                无额外系统负面，轻松热身！
+              </div>
+            ) : (
+              <div className="flex max-h-36 flex-col gap-1.5 overflow-y-auto pr-0.5">
+                {effects.map((eff) => (
+                  <div
+                    key={eff.id}
+                    className="modal-landscape-tight flex items-start gap-2 border-2 border-[#2B3A42] bg-[#FFFDF7] px-2.5 py-1.5 shadow-[2px_2px_0_rgba(43,58,66,0.16)]"
+                  >
+                    <span
+                      className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center border border-[#2B3A42] text-white"
+                      style={{ backgroundColor: eff.color }}
+                    >
+                      {eff.kind === 'ice' ? (
+                        <Snowflake className="h-3 w-3" />
+                      ) : eff.kind === 'wind' ? (
+                        <Wind className="h-3 w-3" />
+                      ) : eff.kind === 'disease' ? (
+                        <Stethoscope className="h-3 w-3" />
+                      ) : (
+                        <AlertTriangle className="h-3 w-3" />
+                      )}
+                    </span>
+                    <div className="min-w-0 flex-1 text-left">
+                      <div className="flex items-center justify-between gap-1">
+                        <span
+                          className="text-xs font-black leading-tight"
+                          style={{ color: eff.color }}
+                        >
+                          {eff.title}
+                        </span>
+                        {eff.diseaseId && (
+                          <button
+                            type="button"
+                            onClick={() => setDetailDiseaseId(eff.diseaseId!)}
+                            className="inline-flex shrink-0 items-center gap-0.5 border border-[#2B3A42] bg-[#F4F1E6] px-1.5 py-0.5 text-[10px] font-black text-[#2B3A42] hover:bg-[#FFD43B]"
+                          >
+                            <Info className="h-2.5 w-2.5" />
+                            查看细节
+                          </button>
+                        )}
+                      </div>
+                      <div className="mt-0.5 text-[11px] font-semibold leading-snug text-[#435763]">
+                        {eff.desc}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
 
+          {/* Mobile-landscape confirm button sits in left column */}
           <button
             id="btn-confirm-briefing"
             type="button"
+            disabled={!canConfirm}
             onClick={onConfirm}
-            className="btn-primary mt-4 hidden w-full items-center justify-center gap-1.5 py-2.5 text-sm font-black sm:hidden [@media(orientation:landscape)_and_(max-height:540px)]:flex"
+            className={`btn-primary mt-1 hidden w-full items-center justify-center gap-1.5 py-2 text-xs font-black sm:hidden [@media(orientation:landscape)_and_(max-height:540px)]:flex ${
+              !canConfirm ? 'cursor-not-allowed opacity-50' : ''
+            }`}
           >
             <Check className="h-4 w-4 stroke-[3]" />
-            确定 · 开始准备
+            {canConfirm ? '确定 · 开始准备' : '请先在右侧选择 1 项疾病'}
           </button>
         </div>
 
-        {/* Right column on mobile landscape: list of negative effects */}
-        <div className="mt-4 flex flex-col gap-2 [@media(orientation:landscape)_and_(max-height:540px)]:mt-0">
-          <div className="text-[11px] font-black uppercase tracking-widest text-[#64748B]">
-            本关负面效果 ({effects.length})
-          </div>
-
-          {effects.length === 0 ? (
-            <div className="border-2 border-[#2B3A42] bg-[#D3F9D8] px-3 py-3 text-center text-xs font-black text-[#2B3A42]">
-              本关无额外负面效果，安心瞄准即可！
-            </div>
-          ) : (
-            <div className="flex max-h-52 flex-col gap-1.5 overflow-y-auto pr-0.5">
-              {effects.map((eff) => (
-                <div
-                  key={eff.id}
-                  className="modal-landscape-tight flex items-start gap-2 border-2 border-[#2B3A42] bg-[#FFFDF7] px-2.5 py-2 shadow-[2px_2px_0_rgba(43,58,66,0.16)]"
-                >
-                  <span
-                    className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center border border-[#2B3A42] text-white"
-                    style={{ backgroundColor: eff.color }}
-                  >
-                    {eff.kind === 'ice' ? (
-                      <Snowflake className="h-3 w-3" />
-                    ) : eff.kind === 'wind' ? (
-                      <Wind className="h-3 w-3" />
-                    ) : (
-                      <AlertTriangle className="h-3 w-3" />
-                    )}
-                  </span>
-                  <div className="min-w-0 flex-1 text-left">
-                    <div
-                      className="text-xs font-black leading-tight"
-                      style={{ color: eff.color }}
-                    >
-                      {eff.title}
-                    </div>
-                    <div className="mt-0.5 text-[11px] font-semibold leading-snug text-[#435763]">
-                      {eff.desc}
-                    </div>
-                  </div>
+        {/* Right column on mobile landscape (or bottom section): 3-pick-1 Disease Debuff */}
+        <div className="mt-3 flex flex-col gap-2 [@media(orientation:landscape)_and_(max-height:540px)]:mt-0">
+          {needsDiseasePick && (
+            <>
+              <div className="flex items-center justify-between gap-2">
+                <div className="inline-flex items-center gap-1 text-[11px] font-black uppercase tracking-wider text-[#C92A2A]">
+                  <Stethoscope className="h-3.5 w-3.5" />
+                  疾病三选一（必选 1 项）
                 </div>
-              ))}
-            </div>
+                <span className="text-[10px] font-bold text-[#64748B]">
+                  {env.selectedDisease ? '已选择 ✓' : '点击卡片选中'}
+                </span>
+              </div>
+
+              <div className="flex max-h-60 flex-col gap-1.5 overflow-y-auto pr-0.5">
+                {env.diseaseChoices.map((dId, idx) => {
+                  const meta = DISEASE_CATALOG[dId];
+                  const isSelected = env.selectedDisease === dId;
+                  return (
+                    <div
+                      key={dId}
+                      id={`disease-choice-${idx}`}
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => onSelectDisease(dId)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          onSelectDisease(dId);
+                        }
+                      }}
+                      className={`cursor-pointer border-2 px-2.5 py-2 text-left transition ${
+                        isSelected
+                          ? 'border-[#2B3A42] bg-[#FFF3BF] shadow-[3px_3px_0_#2B3A42]'
+                          : 'border-[#2B3A42]/65 bg-[#FFFDF7] hover:border-[#2B3A42] hover:bg-[#F4F1E6]'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span
+                            className={`inline-flex h-4 w-4 shrink-0 items-center justify-center border border-[#2B3A42] text-[10px] font-black ${
+                              isSelected
+                                ? 'bg-[#2B3A42] text-[#FFE800]'
+                                : 'bg-white text-[#2B3A42]'
+                            }`}
+                          >
+                            {isSelected ? '✓' : idx + 1}
+                          </span>
+                          <span
+                            className="text-xs font-black leading-tight sm:text-[13px]"
+                            style={{ color: meta.color }}
+                          >
+                            {meta.name}
+                          </span>
+                          <span
+                            className={`border border-[#2B3A42]/40 px-1 py-0.2 text-[9px] font-black ${
+                              meta.category === 'mild'
+                                ? 'bg-[#E6FCF5] text-[#087F5B]'
+                                : 'bg-[#FFF5F5] text-[#C92A2A]'
+                            }`}
+                          >
+                            {meta.category === 'mild' ? '轻度生理' : '常见病因'}
+                          </span>
+                        </div>
+
+                        <button
+                          id={`btn-disease-detail-${idx}`}
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setDetailDiseaseId(dId);
+                          }}
+                          className="inline-flex shrink-0 items-center gap-0.5 border border-[#2B3A42] bg-[#FFFDF7] px-1.5 py-0.5 text-[10px] font-black text-[#2B3A42] hover:bg-[#FFD43B]"
+                        >
+                          <Info className="h-3 w-3" />
+                          查看细节
+                        </button>
+                      </div>
+
+                      <div className="mt-1 pl-5 text-[11px] font-bold leading-snug text-[#2B3A42]/85">
+                        负面特效：{meta.effectDesc}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </>
           )}
 
           <button
             id="btn-confirm-briefing-main"
             type="button"
+            disabled={!canConfirm}
             onClick={onConfirm}
-            className="btn-primary mt-2 flex w-full items-center justify-center gap-1.5 py-2.5 text-sm font-black [@media(orientation:landscape)_and_(max-height:540px)]:hidden"
+            className={`btn-primary mt-1 flex w-full items-center justify-center gap-1.5 py-2.5 text-sm font-black [@media(orientation:landscape)_and_(max-height:540px)]:hidden ${
+              !canConfirm ? 'cursor-not-allowed opacity-50' : ''
+            }`}
           >
             <Check className="h-4 w-4 stroke-[3]" />
-            确定 · 开始准备
+            {canConfirm ? '确定 · 开始准备' : '请先选择 1 项本关疾病'}
           </button>
         </div>
       </div>
+
+      {/* Disease Health Education Detail Sub-Modal */}
+      {detailMeta && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-[#2B3A42]/60 p-3"
+          onClick={() => setDetailDiseaseId(null)}
+        >
+          <div
+            className="paper-sheet modal-sheet-fit relative w-full max-w-md p-4 sm:p-5"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <PaperPins size="sm" color={detailMeta.color} />
+
+            <div className="flex items-start justify-between gap-2 border-b-2 border-[#2B3A42] pb-2">
+              <div>
+                <div className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-widest text-[#64748B]">
+                  <Stethoscope className="h-3.5 w-3.5" />
+                  健康科普详情
+                </div>
+                <h3
+                  className="mt-0.5 text-base font-black sm:text-lg"
+                  style={{ color: detailMeta.color }}
+                >
+                  {detailMeta.name}
+                </h3>
+              </div>
+              <button
+                id="btn-close-disease-detail"
+                type="button"
+                onClick={() => setDetailDiseaseId(null)}
+                aria-label="关闭详情"
+                className="border-2 border-[#2B3A42] bg-[#F4F1E6] p-1 hover:bg-[#FFD43B]"
+              >
+                <X className="h-4 w-4 text-[#2B3A42]" />
+              </button>
+            </div>
+
+            <div className="mt-3 flex flex-col gap-2.5 text-left text-xs">
+              <div className="border-2 border-[#2B3A42] bg-[#FFF9DB] p-2.5">
+                <div className="font-black text-[#2B3A42]">🎮 游戏内负面特效</div>
+                <p className="mt-1 font-semibold leading-relaxed text-[#435763]">
+                  {detailMeta.effectDesc}
+                </p>
+              </div>
+
+              <div className="border-2 border-[#2B3A42] bg-[#FFFDF7] p-2.5">
+                <div className="font-black text-[#C92A2A]">🩺 典型特征</div>
+                <p className="mt-1 font-semibold leading-relaxed text-[#2B3A42]">
+                  {detailMeta.symptoms}
+                </p>
+              </div>
+
+              <div className="border-2 border-[#2B3A42] bg-[#E6FCF5] p-2.5">
+                <div className="font-black text-[#087F5B]">💊 建议治疗方式</div>
+                <p className="mt-1 font-semibold leading-relaxed text-[#2B3A42]">
+                  {detailMeta.treatment}
+                </p>
+              </div>
+
+              <p className="text-[10px] font-semibold text-[#64748B]">
+                * 以上内容仅供健康科普参考，如有排尿异常或身体不适，请及时前往正规医院泌尿外科就诊。
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setDetailDiseaseId(null)}
+              className="btn-secondary mt-3 w-full py-2 text-xs font-black"
+            >
+              知道了
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

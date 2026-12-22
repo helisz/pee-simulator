@@ -1,5 +1,13 @@
-import { RotateCcw, ArrowRight, Trophy, AlertOctagon, CheckCircle2 } from 'lucide-react';
+import {
+  RotateCcw,
+  ArrowRight,
+  Trophy,
+  AlertOctagon,
+  CheckCircle2,
+  Stethoscope,
+} from 'lucide-react';
 import type { HudSnapshot } from '../types/game';
+import { DISEASE_CATALOG } from '../game/diseases';
 import { IncidentMap } from './IncidentMap';
 import { PaperPins } from './PaperPins';
 
@@ -182,9 +190,51 @@ export function GameOverModal({
           </div>
         </div>
 
-        {/* Right column on mobile landscape: Incident Map */}
-        <div className="border-2 border-[#2B3A42] bg-[#F4F1E6]/70 p-2">
-          <IncidentMap incident={hud.incident} />
+        {/* Right column on mobile landscape: Incident Map + Health Education */}
+        <div className="flex flex-col gap-2">
+          <div className="border-2 border-[#2B3A42] bg-[#F4F1E6]/70 p-2">
+            <IncidentMap incident={hud.incident} />
+          </div>
+
+          {hud.env.diseases.length > 0 && (
+            <div className="border-2 border-[#2B3A42] bg-[#FFFDF7] p-2.5 text-left">
+              <div className="mb-1.5 flex items-center justify-between gap-1 border-b border-[#2B3A42]/25 pb-1">
+                <span className="inline-flex items-center gap-1 text-[11px] font-black text-[#2B3A42]">
+                  <Stethoscope className="h-3.5 w-3.5 text-[#087F5B]" />
+                  本关健康科普（{hud.env.diseases.length} 项）
+                </span>
+                <span className="text-[9px] font-bold text-[#64748B]">
+                  仅供参考 · 不适请就医
+                </span>
+              </div>
+              <div className="flex max-h-36 flex-col gap-2 overflow-y-auto pr-0.5 sm:max-h-44">
+                {hud.env.diseases.map((dId) => {
+                  const meta = DISEASE_CATALOG[dId];
+                  return (
+                    <div
+                      key={dId}
+                      className="border border-[#2B3A42]/40 bg-[#F8F9FA] p-2 text-[11px]"
+                    >
+                      <div
+                        className="font-black leading-tight"
+                        style={{ color: meta.color }}
+                      >
+                        {meta.name}
+                      </div>
+                      <div className="mt-1 leading-snug text-[#2B3A42]">
+                        <span className="font-black text-[#C92A2A]">典型特征：</span>
+                        {meta.symptoms}
+                      </div>
+                      <div className="mt-0.5 leading-snug text-[#2B3A42]">
+                        <span className="font-black text-[#087F5B]">建议治疗：</span>
+                        {meta.treatment}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Standard bottom actions for desktop & portrait */}

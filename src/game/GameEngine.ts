@@ -1,5 +1,6 @@
 import { Application, Container, Graphics, Sprite, Text, TextStyle } from 'pixi.js';
 import type {
+  DiseaseId,
   FloorDecal,
   GameOverInfo,
   GameOverReason,
@@ -21,6 +22,7 @@ import {
 } from './constants';
 import {
   computeLaunchVelocity,
+  evaluateDiseaseModifiers,
   isInsideEllipse,
   ParticlePool,
   predictTrajectory,
@@ -380,6 +382,21 @@ export class GameEngine {
     this.pushHudSnapshot();
   }
 
+  public selectDisease(diseaseId: DiseaseId): void {
+    const merged = Array.from(
+      new Set<DiseaseId>([...this.level.env.systemDiseases, diseaseId])
+    );
+    this.level = {
+      ...this.level,
+      env: {
+        ...this.level.env,
+        selectedDisease: diseaseId,
+        diseases: merged,
+      },
+    };
+    this.pushHudSnapshot();
+  }
+
   public returnToTitle(): void {
     this.phase = 'title';
     this.resetRoundState();
@@ -735,8 +752,15 @@ export class GameEngine {
     const { x: emitterX, y: emitterY, z: emitterZ } = this.getEmitterWorldPos();
 
     if (this.volumeRatio > 0) {
+      const dMod = evaluateDiseaseModifiers(
+        env.diseases,
+        this.volumeRatio,
+        this.timeSec
+      );
       const rate =
-        this.volumeRatio > 0.15 ? WORLD.emitRateNormal : WORLD.emitRateDrip;
+        this.volumeRatio > dMod.dripThreshold
+          ? WORLD.emitRateNormal
+          : WORLD.emitRateDrip;
       this.emitAccumulator += dt * rate;
 
       while (this.emitAccumulator >= 1) {
@@ -748,8 +772,9 @@ export class GameEngine {
           playerYawDeg: this.playerYawDeg,
           isMorningWood,
           isShivering,
-          hasBifurcation,
+          hasBifurcation: hasBifurcation || dMod.bifurcate,
           isDrunk,
+          diseases: env.diseases,
           timeSec: this.timeSec,
         });
 
@@ -768,6 +793,8 @@ export class GameEngine {
           }
           this.actualPitchDeg = launch.finalPitchDeg;
           this.emittedCount++;
+          const baseRadius =
+            (this.volumeRatio > dMod.dripThreshold ? 4.8 : 3.2) * dMod.radiusScale;
           this.pool.spawn({
             x: emitterX,
             y: emitterY,
@@ -775,14 +802,14 @@ export class GameEngine {
             vx: launch.vx,
             vy: launch.vy,
             vz: launch.vz,
-            radius: this.volumeRatio > 0.15 ? 4.8 : 3.2,
+            radius: baseRadius,
             maxAge: 4.5,
             isMainStream: true,
             gravityScale,
           });
 
-          // Bifurcation secondary stream (GDD L144)
-          if (hasBifurcation) {
+          // Bifurcation secondary stream (trait or active disease)
+          if (hasBifurcation || dMod.bifurcate) {
             const sideSign = Math.random() > 0.5 ? 1 : -1;
             const spreadRad = ((10 + Math.random() * 8) * sideSign * Math.PI) / 180;
             const pitchRad = ((launch.finalPitchDeg + (Math.random() - 0.5) * 8) * Math.PI) / 180;
@@ -795,7 +822,7 @@ export class GameEngine {
               vx: secSpeed * Math.cos(pitchRad) * Math.cos(yawRad),
               vy: secSpeed * Math.sin(pitchRad),
               vz: secSpeed * Math.cos(pitchRad) * Math.sin(yawRad),
-              radius: 3.1,
+              radius: 3.1 * dMod.radiusScale,
               maxAge: 4.2,
               isMainStream: false,
               gravityScale,
@@ -2676,6 +2703,7 @@ export class GameEngine {
           isShivering: this.shiverActiveTimer > 0,
           hasBifurcation: env.traits.includes('BIFURCATION') || isOldLegend,
           isDrunk: env.traits.includes('DRUNK_SWAY'),
+          diseases: env.diseases,
           timeSec: this.timeSec,
         },
         wobbleGravity,
@@ -2714,6 +2742,8 @@ export class GameEngine {
     }
 
     // 2. Active particle stream (capsule segments for continuous golden flow)
+    const isDarkUrine = this.level.env.diseases.includes('DEHYDRATION');
+    const mainStreamColor = isDarkUrine ? 0xd99b00 : PALETTE.goldenStream;
     for (const p of this.pool.pool) {
       if (!p.active) continue;
       const prev = this.proj(p.prevX, p.prevY, p.prevZ);
@@ -2724,7 +2754,7 @@ export class GameEngine {
       g.moveTo(prev.sx, prev.sy)
         .lineTo(curr.sx, curr.sy)
         .stroke({
-          color: p.isMainStream ? PALETTE.goldenStream : PALETTE.acidYellow,
+          color: p.isMainStream ? mainStreamColor : PALETTE.acidYellow,
           width: rad * 2.1,
           cap: 'round',
         });

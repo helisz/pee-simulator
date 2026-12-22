@@ -16,9 +16,11 @@ import {
   X,
   Maximize2,
   Minimize2,
+  Stethoscope,
 } from 'lucide-react';
 import type { HudSnapshot, InputMode } from '../types/game';
 import { PLANETS, STYLE_RANKS, TRAIT_META } from '../game/constants';
+import { DISEASE_CATALOG } from '../game/diseases';
 import { PaperPins } from './PaperPins';
 
 interface HUDProps {
@@ -351,6 +353,20 @@ export function HUD({
                 {TRAIT_META[trait].short}
               </span>
             ))}
+
+          {hud.env.diseases.map((dId) => {
+            const dMeta = DISEASE_CATALOG[dId];
+            return (
+              <span
+                key={dId}
+                className="inline-flex items-center gap-1 border-2 border-[#2B3A42] bg-[#FFF5F5] px-2 py-0.5 text-[11px] font-black shadow-[2px_2px_0_rgba(43,58,66,0.18)]"
+                style={{ color: dMeta.color }}
+              >
+                <Stethoscope className="h-3 w-3 shrink-0" />
+                {dMeta.short}
+              </span>
+            );
+          })}
 
           {hud.isFreezingEnv && (
             <span className="inline-flex items-center gap-1 border-2 border-[#2B3A42] bg-[#D0EBFF] px-2 py-0.5 text-[11px] font-black text-[#1864AB]">
