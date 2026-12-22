@@ -46,6 +46,13 @@ export function PauseModal({
       aria-modal="true"
       aria-label="游戏暂停"
     >
+      {/* Top-Right Golden Points Badge (outside centered card) */}
+      <div className="fixed right-3 top-3 z-[50] inline-flex items-center gap-1.5 border-2 border-[#2B3A42] bg-[#FFF9DB] px-3 py-1.5 text-xs font-black text-[#2B3A42] shadow-[3px_3px_0_rgba(43,58,66,0.28)] sm:right-5 sm:top-5 sm:text-sm">
+        <Coins className="h-4 w-4 text-[#E67700]" />
+        <span>黄金积分</span>
+        <span className="tabular-nums text-[#D9480F]">{walletPoints}</span>
+      </div>
+
       <div className="paper-sheet modal-landscape-compact relative flex w-full max-w-md flex-col gap-4 p-5 sm:p-6">
         <PaperPins size="md" color="#FFD43B" />
 
@@ -63,12 +70,6 @@ export function PauseModal({
                 Level {levelId} · 按 ESC 继续
               </p>
             </div>
-          </div>
-
-          <div className="inline-flex items-center gap-1.5 border-2 border-[#2B3A42] bg-[#FFF9DB] px-2.5 py-1.5 text-xs font-black text-[#2B3A42] shadow-[2px_2px_0_rgba(43,58,66,0.2)]">
-            <Coins className="h-4 w-4 text-[#E67700]" />
-            <span>黄金积分</span>
-            <span className="tabular-nums text-[#D9480F]">{walletPoints}</span>
           </div>
         </div>
 

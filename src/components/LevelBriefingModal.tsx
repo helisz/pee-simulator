@@ -157,7 +157,10 @@ export function LevelBriefingModal({
   const detailMeta = detailDiseaseId ? DISEASE_CATALOG[detailDiseaseId] : null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#E4F1EC] p-3 sm:p-4">
+    <div
+      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-[#E4F1EC] px-3 pb-8 pt-16 sm:items-center sm:p-6"
+      style={{ touchAction: 'pan-y', overscrollBehavior: 'contain' }}
+    >
       {/* Top-Left Screen Back Button (outside centered card) */}
       <button
         id="btn-briefing-back"
@@ -170,7 +173,7 @@ export function LevelBriefingModal({
       </button>
 
       <div
-        className={`paper-sheet modal-sheet-fit flex w-full flex-col gap-4 p-5 sm:p-6 ${
+        className={`paper-sheet my-auto flex w-full flex-col gap-4 p-5 sm:p-6 ${
           needsDiseasePick ? 'max-w-xl' : 'max-w-md'
         }`}
       >
@@ -266,7 +269,7 @@ export function LevelBriefingModal({
                 无额外负面效果，轻松热身！
               </div>
             ) : (
-              <div className="flex max-h-44 flex-col gap-2 overflow-y-auto pr-0.5">
+              <div className="flex flex-col gap-2">
                 {effects.map((eff) => (
                   <div
                     key={eff.id}
@@ -327,7 +330,7 @@ export function LevelBriefingModal({
                 </span>
               </div>
 
-              <div className="flex max-h-48 flex-col gap-2 overflow-y-auto pr-0.5">
+              <div className="flex flex-col gap-2">
                 {env.diseaseChoices.map((dId, idx) => {
                   const meta = DISEASE_CATALOG[dId];
                   const isSelected = env.selectedDisease === dId;

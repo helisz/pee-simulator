@@ -154,8 +154,7 @@
 
 /* Mobile landscape compact 2-column modal rules (keeps desktop spacious) */
 .modal-sheet-fit {
-  max-height: 92dvh;
-  overflow-y: auto;
+  touch-action: pan-y;
 }
 
 @media (orientation: landscape) and (max-height: 540px) {

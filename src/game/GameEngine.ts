@@ -620,10 +620,14 @@ export class GameEngine {
     this.viewH = h;
 
     const isPortrait = h > w;
+    const aspect = w / Math.max(1, h);
+    const isSquareish = aspect >= 0.72 && aspect <= 1.32;
     // Fit 4.4m width x 3.2m height cleanly inside safe viewport
     const scaleX = w / (isPortrait ? 780 : 820);
     const scaleY = h / (isPortrait ? 780 : 630);
-    this.renderScale = Math.max(0.45, Math.min(1.08, Math.min(scaleX, scaleY)));
+    const baseScale = Math.max(0.45, Math.min(1.08, Math.min(scaleX, scaleY)));
+    // Reduce character & toilet proportion by 25% on near-square screens
+    this.renderScale = isSquareish ? Math.max(0.38, baseScale * 0.75) : baseScale;
 
     const roomWidthPx = 4.15 * WORLD.pixelsPerMeter * this.renderScale;
     this.originX = Math.max(20, (w - roomWidthPx) * 0.5 + 12 * this.renderScale);
@@ -1677,13 +1681,11 @@ export class GameEngine {
       : null;
 
     if (bgImg && bgImg.width > 0 && bgImg.height > 0) {
-      const isPortrait = this.viewH > this.viewW;
       const scale = Math.max(this.viewW / bgImg.width, this.viewH / bgImg.height);
       const drawW = bgImg.width * scale;
       const drawH = bgImg.height * scale;
       const drawX = (this.viewW - drawW) * 0.5;
-      const portraitShiftY = isPortrait ? -this.viewH * 0.14 : 0;
-      const drawY = (this.viewH - drawH) * 0.5 + portraitShiftY;
+      const drawY = (this.viewH - drawH) * 0.5;
       ctx.drawImage(bgImg, drawX, drawY, drawW, drawH);
 
       const guideA = this.proj(WORLD.floorMinX, 0.005, 0);
@@ -1873,8 +1875,8 @@ export class GameEngine {
       ctx.stroke();
     }
 
-    // Simulated drifting dashed preview arc during aiming (distance-scaled wobble)
-    if ((this.phase === 'aiming' || this.phase === 'playing') && this.volumeRatio > 0) {
+    // Simulated drifting dashed preview arc ONLY during aiming (hidden once firing starts)
+    if (this.phase === 'aiming' && this.fireCountdown <= 0 && this.volumeRatio > 0) {
       const isAiming = this.phase === 'aiming';
       const isMorningWood = env.traits.includes('MORNING_WOOD');
       const isOldLegend = env.age >= 75 && isMorningWood;
@@ -2066,7 +2068,6 @@ export class GameEngine {
       : null;
 
     if (bgTex) {
-      const isPortrait = this.viewH > this.viewW;
       this.bgSprite.texture = bgTex;
       this.bgSprite.visible = true;
       const scale = Math.max(
@@ -2076,9 +2077,7 @@ export class GameEngine {
       const drawW = bgTex.width * scale;
       const drawH = bgTex.height * scale;
       const drawX = (this.viewW - drawW) * 0.5;
-      // On mobile portrait, shift the room illustration upward so it frames cleanly behind player & toilet
-      const portraitShiftY = isPortrait ? -this.viewH * 0.14 : 0;
-      const drawY = (this.viewH - drawH) * 0.5 + portraitShiftY;
+      const drawY = (this.viewH - drawH) * 0.5;
       this.bgSprite.scale.set(scale);
       this.bgSprite.x = drawX;
       this.bgSprite.y = drawY;
@@ -3031,8 +3030,8 @@ export class GameEngine {
     g.clear();
     const s = this.renderScale;
 
-    // 1. Simulated trajectory preview dotted arc during aiming (wobbly height, imprecise) and playing
-    if ((this.phase === 'aiming' || this.phase === 'playing') && this.volumeRatio > 0) {
+    // 1. Simulated trajectory preview dotted arc ONLY during aiming (hidden once firing starts)
+    if (this.phase === 'aiming' && this.fireCountdown <= 0 && this.volumeRatio > 0) {
       const env = this.level.env;
       const isMorningWood = env.traits.includes('MORNING_WOOD');
       const isOldLegend = env.age >= 75 && isMorningWood;
