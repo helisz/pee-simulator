@@ -52,6 +52,8 @@ export interface EngineCallbacks {
   onHudUpdate: (snapshot: HudSnapshot) => void;
   onRecordSave: (record: LevelRecord) => void;
   onPointsEarned?: (delta: number) => void;
+  onAssetsReady?: () => void;
+  onPauseChange?: (paused: boolean) => void;
 }
 
 export class GameEngine {
@@ -98,6 +100,8 @@ export class GameEngine {
   // Game state
   private level: LevelConfig = createStarterLevel();
   private phase: GamePhase = 'title';
+  private paused = false;
+  private assetsReady = false;
   private gameOverReason: GameOverReason | null = null;
   private gameOverInfo: GameOverInfo | null = null;
 
@@ -263,22 +267,26 @@ export class GameEngine {
       );
       app.stage.addChild(this.worldLayer);
 
-      // Load transparent PNG sprites asynchronously (fallback vector renders until ready)
+      // Load PNG/WebP sprites asynchronously and signal readiness when finished
       void loadGameTextures().then((loaded) => {
-        if (this.destroyed || !loaded) return;
-        this.textures = loaded;
-        this.toiletSprite.texture = loaded.toiletOpen;
-        this.toiletSprite.visible = true;
-        this.charSprite.texture = loaded.charNormalTorso;
-        this.charSprite.visible = true;
-        this.upperArmSprite.texture = loaded.armNormalUpper;
-        this.upperArmSprite.visible = true;
-        this.forearmSprite.texture = loaded.armNormalForearm;
-        this.forearmSprite.visible = true;
-        this.handSprite.texture = loaded.flashlightHand;
-        this.handSprite.visible = true;
-        this.ghostSprite.texture = loaded.ghostWindow;
-        this.render();
+        if (this.destroyed) return;
+        this.assetsReady = true;
+        if (loaded) {
+          this.textures = loaded;
+          this.toiletSprite.texture = loaded.toiletOpen;
+          this.toiletSprite.visible = true;
+          this.charSprite.texture = loaded.charNormalTorso;
+          this.charSprite.visible = true;
+          this.upperArmSprite.texture = loaded.armNormalUpper;
+          this.upperArmSprite.visible = true;
+          this.forearmSprite.texture = loaded.armNormalForearm;
+          this.forearmSprite.visible = true;
+          this.handSprite.texture = loaded.flashlightHand;
+          this.handSprite.visible = true;
+          this.ghostSprite.texture = loaded.ghostWindow;
+          this.render();
+        }
+        this.callbacks.onAssetsReady?.();
       });
 
       this.handleResize();
@@ -318,8 +326,12 @@ export class GameEngine {
     this.fallbackCtx = canvas.getContext('2d');
 
     void loadFallbackImages().then((imgs) => {
-      if (this.destroyed || !imgs) return;
-      this.fallbackImages = imgs;
+      if (this.destroyed) return;
+      this.assetsReady = true;
+      if (imgs) {
+        this.fallbackImages = imgs;
+      }
+      this.callbacks.onAssetsReady?.();
     });
 
     this.handleResize();
@@ -497,9 +509,41 @@ export class GameEngine {
     return this.level;
   }
 
+  public isAssetsReady(): boolean {
+    return this.assetsReady;
+  }
+
+  public isPaused(): boolean {
+    return this.paused;
+  }
+
+  public setPaused(paused: boolean): void {
+    if (paused && this.phase !== 'aiming' && this.phase !== 'playing') {
+      return;
+    }
+    if (this.paused === paused) return;
+    this.paused = paused;
+    if (paused) {
+      this.keys.clear();
+      this.joyMoveX = 0;
+      this.joyMoveZ = 0;
+      this.touchAimActive = false;
+    }
+    this.callbacks.onPauseChange?.(paused);
+    this.render();
+  }
+
+  public togglePause(): void {
+    this.setPaused(!this.paused);
+  }
+
   // ---- Internal lifecycle ----
 
   private resetRoundState(): void {
+    if (this.paused) {
+      this.paused = false;
+      this.callbacks.onPauseChange?.(false);
+    }
     this.pool.clear();
     this.splashes.clear();
     this.decals = [];
@@ -592,6 +636,12 @@ export class GameEngine {
 
   private handleKeyDown(e: KeyboardEvent): void {
     const code = e.code;
+    if (code === 'Escape' && (this.phase === 'aiming' || this.phase === 'playing')) {
+      e.preventDefault();
+      this.togglePause();
+      return;
+    }
+    if (this.paused) return;
     if (
       [
         'KeyW',
@@ -618,6 +668,7 @@ export class GameEngine {
   }
 
   private frame(dt: number): void {
+    if (this.paused) return;
     this.timeSec += dt;
     this.ripplePhase += dt * 4.5;
     this.sparkFlash = Math.max(0, this.sparkFlash - dt * 3.5);
@@ -1616,37 +1667,64 @@ export class GameEngine {
     ctx.fillStyle = '#e4f1ec';
     ctx.fillRect(0, 0, this.viewW, this.viewH);
 
-    // Back wall
-    const wTL = this.proj(-0.15, WORLD.ceilingY + 0.1, -1.05);
-    const wBR = this.proj(4.15, 0, -1.05);
-    ctx.fillStyle = hex(PALETTE.mintWall);
-    ctx.fillRect(wTL.sx, wTL.sy, wBR.sx - wTL.sx, wBR.sy - wTL.sy);
+    // Back wall / WebP planet scene
+    const bgImg = this.fallbackImages
+      ? env.planet === 'Mars'
+        ? this.fallbackImages.bgMars
+        : env.planet === 'Jupiter'
+        ? this.fallbackImages.bgJupiter
+        : this.fallbackImages.bgEarth
+      : null;
 
-    // Window
-    const winTL = this.proj(0.85, 2.02, -1.05);
-    const winBR = this.proj(2.15, 1.24, -1.05);
-    ctx.fillStyle = hex(planet.skyTop);
-    ctx.fillRect(winTL.sx, winTL.sy, winBR.sx - winTL.sx, winBR.sy - winTL.sy);
-    ctx.strokeStyle = hex(PALETTE.navyDenim);
-    ctx.lineWidth = 3 * s;
-    ctx.strokeRect(winTL.sx, winTL.sy, winBR.sx - winTL.sx, winBR.sy - winTL.sy);
+    if (bgImg && bgImg.width > 0 && bgImg.height > 0) {
+      const scale = Math.max(this.viewW / bgImg.width, this.viewH / bgImg.height);
+      const drawW = bgImg.width * scale;
+      const drawH = bgImg.height * scale;
+      const drawX = (this.viewW - drawW) * 0.5;
+      const drawY = (this.viewH - drawH) * 0.5;
+      ctx.drawImage(bgImg, drawX, drawY, drawW, drawH);
 
-    // Floor slab
-    const fTL = this.proj(-0.15, 0, -1.05);
-    const fTR = this.proj(4.15, 0, -1.05);
-    const fBR = this.proj(4.15, 0, 1.05);
-    const fBL = this.proj(-0.15, 0, 1.05);
-    ctx.beginPath();
-    ctx.moveTo(fTL.sx, fTL.sy);
-    ctx.lineTo(fTR.sx, fTR.sy);
-    ctx.lineTo(fBR.sx, fBR.sy);
-    ctx.lineTo(fBL.sx, fBL.sy);
-    ctx.closePath();
-    ctx.fillStyle = hex(PALETTE.mintTile);
-    ctx.fill();
-    ctx.strokeStyle = hex(PALETTE.navyDenim);
-    ctx.lineWidth = 3 * s;
-    ctx.stroke();
+      const guideA = this.proj(WORLD.floorMinX, 0.005, 0);
+      const guideB = this.proj(WORLD.floorMaxX, 0.005, 0);
+      ctx.beginPath();
+      ctx.moveTo(guideA.sx, guideA.sy);
+      ctx.lineTo(guideB.sx, guideB.sy);
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.48)';
+      ctx.lineWidth = 2.5 * s;
+      ctx.stroke();
+    } else {
+      // Back wall fallback
+      const wTL = this.proj(-0.15, WORLD.ceilingY + 0.1, -1.05);
+      const wBR = this.proj(4.15, 0, -1.05);
+      ctx.fillStyle = hex(PALETTE.mintWall);
+      ctx.fillRect(wTL.sx, wTL.sy, wBR.sx - wTL.sx, wBR.sy - wTL.sy);
+
+      // Window
+      const winTL = this.proj(0.85, 2.02, -1.05);
+      const winBR = this.proj(2.15, 1.24, -1.05);
+      ctx.fillStyle = hex(planet.skyTop);
+      ctx.fillRect(winTL.sx, winTL.sy, winBR.sx - winTL.sx, winBR.sy - winTL.sy);
+      ctx.strokeStyle = hex(PALETTE.navyDenim);
+      ctx.lineWidth = 3 * s;
+      ctx.strokeRect(winTL.sx, winTL.sy, winBR.sx - winTL.sx, winBR.sy - winTL.sy);
+
+      // Floor slab
+      const fTL = this.proj(-0.15, 0, -1.05);
+      const fTR = this.proj(4.15, 0, -1.05);
+      const fBR = this.proj(4.15, 0, 1.05);
+      const fBL = this.proj(-0.15, 0, 1.05);
+      ctx.beginPath();
+      ctx.moveTo(fTL.sx, fTL.sy);
+      ctx.lineTo(fTR.sx, fTR.sy);
+      ctx.lineTo(fBR.sx, fBR.sy);
+      ctx.lineTo(fBL.sx, fBL.sy);
+      ctx.closePath();
+      ctx.fillStyle = hex(PALETTE.mintTile);
+      ctx.fill();
+      ctx.strokeStyle = hex(PALETTE.navyDenim);
+      ctx.lineWidth = 3 * s;
+      ctx.stroke();
+    }
 
     // Decals (with ice_decal.png sprite when loaded)
     for (const d of this.decals) {
@@ -1976,23 +2054,42 @@ export class GameEngine {
       this.app.renderer.background.color = planet.bgCss;
     }
 
-    // Use AI-generated Mars research base bathroom interior when on Mars
-    if (env.planet === 'Mars' && this.textures?.bgMars) {
-      const tex = this.textures.bgMars;
-      this.bgSprite.texture = tex;
+    // Use AI-generated 2.5D WebP bathroom interior scene for Earth, Mars, and Jupiter
+    const bgTex = this.textures
+      ? env.planet === 'Mars'
+        ? this.textures.bgMars
+        : env.planet === 'Jupiter'
+        ? this.textures.bgJupiter
+        : this.textures.bgEarth
+      : null;
+
+    if (bgTex) {
+      this.bgSprite.texture = bgTex;
       this.bgSprite.visible = true;
       const scale = Math.max(
-        this.viewW / Math.max(1, tex.width),
-        this.viewH / Math.max(1, tex.height)
+        this.viewW / Math.max(1, bgTex.width),
+        this.viewH / Math.max(1, bgTex.height)
       );
+      const drawW = bgTex.width * scale;
+      const drawH = bgTex.height * scale;
+      const drawX = (this.viewW - drawW) * 0.5;
+      const drawY = (this.viewH - drawH) * 0.5;
       this.bgSprite.scale.set(scale);
-      this.bgSprite.x = (this.viewW - tex.width * scale) * 0.5;
-      this.bgSprite.y = (this.viewH - tex.height * scale) * 0.5;
+      this.bgSprite.x = drawX;
+      this.bgSprite.y = drawY;
 
-      // Render ghost inside Mars porthole window when active
-      const winTL = this.proj(0.85, 2.02, -1.05);
-      const winBR = this.proj(2.15, 1.24, -1.05);
-      this.renderWindowGhost(winTL.sx, winTL.sy, winBR.sx - winTL.sx, winBR.sy - winTL.sy, s);
+      // Project each planet's normalized window rect through cover transform for ghost scare
+      const winNorm =
+        env.planet === 'Mars'
+          ? { x0: 0.098, y0: 0.178, x1: 0.388, y1: 0.49 }
+          : env.planet === 'Jupiter'
+          ? { x0: 0.0, y0: 0.205, x1: 0.374, y1: 0.545 }
+          : { x0: 0.09, y0: 0.198, x1: 0.366, y1: 0.476 };
+      const wx = drawX + winNorm.x0 * drawW;
+      const wy = drawY + winNorm.y0 * drawH;
+      const ww = (winNorm.x1 - winNorm.x0) * drawW;
+      const wh = (winNorm.y1 - winNorm.y0) * drawH;
+      this.renderWindowGhost(wx, wy, ww, wh, s);
 
       // Subtle floor distance guide line so player still reads sweet spot cleanly
       const guideA = this.proj(WORLD.floorMinX, 0.005, 0);

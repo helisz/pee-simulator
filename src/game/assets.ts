@@ -20,7 +20,9 @@ export interface GameTextures {
   toiletSeatDownBowlMask: Texture;
   toiletLidClosed: Texture;
   iceDecal: Texture;
+  bgEarth: Texture;
   bgMars: Texture;
+  bgJupiter: Texture;
   ghostWindow: Texture;
 }
 
@@ -46,7 +48,9 @@ export const ASSET_URLS = {
   toiletSeatDownBowlMask: `${BASE}assets/toilet_seat_down_bowl_mask.png`,
   toiletLidClosed: `${BASE}assets/toilet_lid_closed.png`,
   iceDecal: `${BASE}assets/ice_decal.png`,
-  bgMars: `${BASE}assets/bg_mars.jpg`,
+  bgEarth: `${BASE}assets/bg_earth.webp`,
+  bgMars: `${BASE}assets/bg_mars.webp`,
+  bgJupiter: `${BASE}assets/bg_jupiter.webp`,
   ghostWindow: `${BASE}assets/ghost_window.png`,
 } as const;
 
@@ -68,7 +72,9 @@ export interface FallbackImages {
   toiletSeatDown: HTMLImageElement;
   toiletLidClosed: HTMLImageElement;
   iceDecal: HTMLImageElement;
+  bgEarth: HTMLImageElement;
   bgMars: HTMLImageElement;
+  bgJupiter: HTMLImageElement;
   ghostWindow: HTMLImageElement;
 }
 
@@ -101,7 +107,9 @@ export async function loadFallbackImages(): Promise<FallbackImages | null> {
       toiletSeatDown,
       toiletLidClosed,
       iceDecal,
+      bgEarth,
       bgMars,
+      bgJupiter,
       ghostWindow,
     ] = await Promise.all([
       loadImg(ASSET_URLS.charNormal),
@@ -121,7 +129,9 @@ export async function loadFallbackImages(): Promise<FallbackImages | null> {
       loadImg(ASSET_URLS.toiletSeatDown),
       loadImg(ASSET_URLS.toiletLidClosed),
       loadImg(ASSET_URLS.iceDecal),
+      loadImg(ASSET_URLS.bgEarth),
       loadImg(ASSET_URLS.bgMars),
+      loadImg(ASSET_URLS.bgJupiter),
       loadImg(ASSET_URLS.ghostWindow),
     ]);
     return {
@@ -142,7 +152,9 @@ export async function loadFallbackImages(): Promise<FallbackImages | null> {
       toiletSeatDown,
       toiletLidClosed,
       iceDecal,
+      bgEarth,
       bgMars,
+      bgJupiter,
       ghostWindow,
     };
   } catch (err) {
@@ -173,7 +185,9 @@ export async function loadGameTextures(): Promise<GameTextures | null> {
       toiletSeatDownBowlMask,
       toiletLidClosed,
       iceDecal,
+      bgEarth,
       bgMars,
+      bgJupiter,
       ghostWindow,
     ] = await Promise.all([
       Assets.load<Texture>(ASSET_URLS.charNormal),
@@ -195,7 +209,9 @@ export async function loadGameTextures(): Promise<GameTextures | null> {
       Assets.load<Texture>(ASSET_URLS.toiletSeatDownBowlMask),
       Assets.load<Texture>(ASSET_URLS.toiletLidClosed),
       Assets.load<Texture>(ASSET_URLS.iceDecal),
+      Assets.load<Texture>(ASSET_URLS.bgEarth),
       Assets.load<Texture>(ASSET_URLS.bgMars),
+      Assets.load<Texture>(ASSET_URLS.bgJupiter),
       Assets.load<Texture>(ASSET_URLS.ghostWindow),
     ]);
 
@@ -219,7 +235,9 @@ export async function loadGameTextures(): Promise<GameTextures | null> {
       toiletSeatDownBowlMask,
       toiletLidClosed,
       iceDecal,
+      bgEarth,
       bgMars,
+      bgJupiter,
       ghostWindow,
     };
   } catch (err) {

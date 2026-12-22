@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Loader2 } from 'lucide-react';
 import { GameEngine } from './game/GameEngine';
 import { generateLevel } from './game/random';
 import { useGameStore } from './store/useGameStore';
@@ -10,12 +11,17 @@ import { LeaderboardModal } from './components/LeaderboardModal';
 import { InputModeModal } from './components/InputModeModal';
 import { LevelBriefingModal } from './components/LevelBriefingModal';
 import { GenderSelectModal } from './components/GenderSelectModal';
+import { PauseModal } from './components/PauseModal';
+import { PaperPins } from './components/PaperPins';
 
 export function App() {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const engineRef = useRef<GameEngine | null>(null);
   const [showGenderSelect, setShowGenderSelect] = useState(false);
   const [showBriefing, setShowBriefing] = useState(false);
+  const [paused, setPaused] = useState(false);
+  const [assetsReady, setAssetsReady] = useState(false);
+  const [waitingToEnter, setWaitingToEnter] = useState(false);
 
   const hud = useGameStore((s) => s.hud);
   const records = useGameStore((s) => s.records);
@@ -36,6 +42,8 @@ export function App() {
       onHudUpdate: (snapshot) => useGameStore.getState().updateHud(snapshot),
       onRecordSave: (record) => useGameStore.getState().addRecord(record),
       onPointsEarned: (delta) => useGameStore.getState().addWalletPoints(delta),
+      onAssetsReady: () => setAssetsReady(true),
+      onPauseChange: (isPaused) => setPaused(isPaused),
     });
     engineRef.current = engine;
     void engine.init(el);
@@ -46,28 +54,41 @@ export function App() {
     };
   }, []);
 
-  const bestScore = records.length > 0 ? records[0].highScore : 0;
-  void bestScore;
+  // Automatically enter gameplay once preloaded assets are ready
+  useEffect(() => {
+    if (waitingToEnter && assetsReady) {
+      setWaitingToEnter(false);
+      setShowBriefing(false);
+    }
+  }, [waitingToEnter, assetsReady]);
+
+  const isInActiveRound = hud.phase === 'aiming' || hud.phase === 'playing';
+  const isPauseVisible = paused && isInActiveRound;
+
+  const handleConfirmBriefing = () => {
+    if (assetsReady || engineRef.current?.isAssetsReady()) {
+      setAssetsReady(true);
+      setShowBriefing(false);
+    } else {
+      setWaitingToEnter(true);
+    }
+  };
 
   return (
     <div className="relative h-full w-full overflow-hidden bg-[#E4F1EC]">
       {/* PixiJS v8 Fullscreen Canvas */}
       <div ref={containerRef} className="absolute inset-0 h-full w-full" />
 
-      {/* Top HUD (hidden on Home / Gender / Briefing screens) */}
-      {hud.phase !== 'title' && !showBriefing && !showGenderSelect && (
+      {/* Top HUD (hidden on Home / Gender / Briefing / Loading screens) */}
+      {hud.phase !== 'title' && !showBriefing && !showGenderSelect && !waitingToEnter && (
         <HUD
           hud={hud}
-          walletPoints={walletPoints}
-          inputMode={inputMode}
-          onToggleMute={() => engineRef.current?.toggleMute()}
-          onOpenLeaderboard={() => setShowLeaderboard(true)}
-          onOpenInputModal={() => setShowInputModal(true)}
+          onOpenPause={() => engineRef.current?.setPaused(true)}
         />
       )}
 
-      {/* Bottom Dual Controls (hidden while briefing or gender modal is open) */}
-      {!showBriefing && !showGenderSelect && (
+      {/* Bottom Dual Controls (hidden while briefing, gender, loading, or pause modal is open) */}
+      {!showBriefing && !showGenderSelect && !waitingToEnter && !isPauseVisible && (
         <Controls
           phase={hud.phase}
           inputMode={inputMode}
@@ -110,7 +131,7 @@ export function App() {
       )}
 
       {/* Unified Challenge / Level Briefing Page */}
-      {hud.phase === 'aiming' && showBriefing && (
+      {hud.phase === 'aiming' && showBriefing && !waitingToEnter && (
         <LevelBriefingModal
           levelId={hud.levelId}
           seed={hud.seed}
@@ -133,7 +154,43 @@ export function App() {
               engineRef.current?.returnToTitle();
             }
           }}
-          onConfirm={() => setShowBriefing(false)}
+          onConfirm={handleConfirmBriefing}
+        />
+      )}
+
+      {/* Asset Readiness Gate Loading Overlay */}
+      {waitingToEnter && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#2B3A42]/50 p-4 backdrop-blur-[2px]">
+          <div className="paper-sheet relative flex flex-col items-center gap-3 px-8 py-6">
+            <PaperPins size="sm" color="#FFD43B" />
+            <Loader2 className="h-8 w-8 animate-spin text-[#2B3A42]" />
+            <div className="text-base font-black text-[#2B3A42]">场景素材加载中...</div>
+            <div className="text-xs font-bold text-[#64748B]">即将进入黄金战场</div>
+          </div>
+        </div>
+      )}
+
+      {/* Centered Pause Modal (opened via top-right Pause button or desktop ESC) */}
+      {isPauseVisible && (
+        <PauseModal
+          walletPoints={walletPoints}
+          inputMode={inputMode}
+          muted={hud.muted}
+          levelId={hud.levelId}
+          onResume={() => engineRef.current?.setPaused(false)}
+          onRestart={() => {
+            engineRef.current?.setPaused(false);
+            engineRef.current?.retrySameLevel();
+          }}
+          onOpenInputModal={() => setShowInputModal(true)}
+          onOpenLeaderboard={() => setShowLeaderboard(true)}
+          onToggleMute={() => engineRef.current?.toggleMute()}
+          onReturnHome={() => {
+            engineRef.current?.setPaused(false);
+            setShowBriefing(false);
+            setShowGenderSelect(false);
+            engineRef.current?.returnToTitle();
+          }}
         />
       )}
 
@@ -161,6 +218,7 @@ export function App() {
           onClose={() => setShowLeaderboard(false)}
           onReplaySeed={(levelId, seed) => {
             setShowLeaderboard(false);
+            engineRef.current?.setPaused(false);
             engineRef.current?.replaySeed(levelId, seed);
             setShowBriefing(true);
           }}
