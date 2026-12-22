@@ -205,24 +205,20 @@ export function Controls({
       {!joy.active && (
         <div
           aria-hidden
-          className="pointer-events-none fixed bottom-12 left-8 z-10 flex h-20 w-20 items-center justify-center rounded-full border-2 border-dashed border-[#2B3A42]/35 bg-[#2B3A42]/[0.05] transition-opacity sm:bottom-14 sm:left-12 portrait:bottom-auto portrait:left-[26%] portrait:top-[73%] portrait:h-20 portrait:w-20 portrait:-translate-x-1/2 portrait:-translate-y-1/2"
+          className="pointer-events-none fixed bottom-12 left-8 z-10 flex h-20 w-20 items-center justify-center rounded-full border-2 border-dashed border-[#2B3A42]/35 bg-[#2B3A42]/[0.05] transition-opacity sm:bottom-14 sm:left-12 portrait:bottom-auto portrait:left-[24%] portrait:top-[76%] portrait:h-22 portrait:w-22 portrait:-translate-x-1/2 portrait:-translate-y-1/2"
         >
-          <div className="h-7 w-7 rounded-full border-2 border-[#2B3A42]/30 bg-[#2B3A42]/[0.08]" />
+          <div className="h-8 w-8 rounded-full border-2 border-[#2B3A42]/30 bg-[#2B3A42]/[0.08]" />
         </div>
       )}
 
-      {/* Faint Translucent Right Up/Down Arrow Guide (never blocks touches) */}
+      {/* Faint Translucent Right Up/Down Arrow Guide (wider & chubbier, never blocks touches) */}
       <div
         aria-hidden
-        className={`pointer-events-none fixed z-10 flex flex-col items-center justify-center gap-1 opacity-30 ${
-          isAiming
-            ? 'bottom-28 right-10 sm:bottom-32 sm:right-14 portrait:bottom-auto portrait:left-[74%] portrait:right-auto portrait:top-[72%] portrait:-translate-x-1/2 portrait:-translate-y-1/2'
-            : 'bottom-12 right-10 sm:bottom-14 sm:right-14 portrait:bottom-auto portrait:left-[74%] portrait:right-auto portrait:top-[73%] portrait:-translate-x-1/2 portrait:-translate-y-1/2'
-        }`}
+        className="pointer-events-none fixed bottom-12 right-10 z-10 flex flex-col items-center justify-center gap-1 rounded-full border-2 border-dashed border-[#2B3A42]/28 bg-[#2B3A42]/[0.04] px-3 py-2.5 opacity-45 sm:bottom-14 sm:right-14 portrait:bottom-auto portrait:left-[76%] portrait:right-auto portrait:top-[76%] portrait:-translate-x-1/2 portrait:-translate-y-1/2 portrait:px-4 portrait:py-3"
       >
-        <ArrowUp className="h-6 w-6 stroke-[2.5] text-[#2B3A42]" />
-        <div className="h-10 w-1 rounded-full border border-dashed border-[#2B3A42]/60" />
-        <ArrowDown className="h-6 w-6 stroke-[2.5] text-[#2B3A42]" />
+        <ArrowUp className="h-8 w-8 stroke-[3.5] text-[#2B3A42]" />
+        <div className="h-9 w-2.5 rounded-full border-2 border-dashed border-[#2B3A42]/45 bg-[#2B3A42]/[0.05]" />
+        <ArrowDown className="h-8 w-8 stroke-[3.5] text-[#2B3A42]" />
       </div>
 
       {/* Dynamic Floating Joystick Graphic (visible only while actively dragging) */}
@@ -244,28 +240,21 @@ export function Controls({
         </div>
       )}
 
-      {/* Bottom-Left Frameless Text Hint (strictly <= 50vw, NO background card) */}
-      <div className="pointer-events-none fixed bottom-2.5 left-3 z-20 max-w-[48vw] text-left">
-        <span className="text-[11px] font-black leading-tight tracking-wide text-[#2B3A42]/75 sm:text-xs">
-          {pitchDeg}° · {isTouch ? '左拖走位 / 右上下拖' : 'WASD 走位 / 右侧上下拖'}
-        </span>
-      </div>
-
-      {/* Bottom-Right Start Firing Button (only during 'aiming' paused phase before 3-2-1) */}
+      {/* Bottom-Center Large Start Firing Button (only during 'aiming' before 3-2-1) */}
       {isAiming && fireCountdown <= 0 && (
-        <div className="pointer-events-none fixed bottom-3 right-3 z-30 sm:bottom-5 sm:right-5">
+        <div className="pointer-events-none fixed bottom-4 left-1/2 z-30 -translate-x-1/2 sm:bottom-6">
           <button
             id="btn-begin-firing"
             type="button"
             onClick={onBeginFiring}
-            className="btn-primary pointer-events-auto flex flex-col items-center gap-0.5 px-4 py-2.5 text-center sm:px-6 sm:py-3"
+            className="btn-primary pointer-events-auto flex flex-col items-center gap-1 px-9 py-3.5 text-center sm:px-14 sm:py-4"
           >
-            <span className="flex items-center gap-1.5 text-sm font-black sm:text-lg">
-              <Play className="h-4 w-4 fill-current sm:h-5 sm:w-5" />
+            <span className="flex items-center gap-2 text-lg font-black whitespace-nowrap sm:text-xl">
+              <Play className="h-5 w-5 fill-current sm:h-6 sm:w-6" />
               开始发射
             </span>
             {!isTouch && (
-              <span className="border border-[#2B3A42] bg-[#2B3A42] px-2 py-0.5 text-[10px] font-bold text-[#FFD43B]">
+              <span className="border border-[#2B3A42] bg-[#2B3A42] px-2.5 py-0.5 text-[10px] font-bold text-[#FFD43B]">
                 空格 Space
               </span>
             )}

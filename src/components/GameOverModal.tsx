@@ -43,6 +43,15 @@ const FAIL_TAUNTS: Record<string, string[]> = {
   ],
 };
 
+const CLEAR_TITLES_BY_RANK: Record<string, string> = {
+  SSS: '绝世传说',
+  SS: '神乎其技',
+  S: '黄金射手',
+  A: '弧线大师',
+  B: '稳扎稳打',
+  C: '勉强及格',
+};
+
 export function GameOverModal({
   hud,
   walletPoints,
@@ -57,6 +66,7 @@ export function GameOverModal({
       ? '-'
       : hud.maxStyleRank
     : 'F';
+  const clearHeroTitle = CLEAR_TITLES_BY_RANK[displayRank] ?? '黄金射手';
   const tauntPool =
     FAIL_TAUNTS[info?.reason ?? 'DEFAULT'] ?? FAIL_TAUNTS.DEFAULT;
   const taunt = tauntPool[(hud.score + hud.hitsMiss) % tauntPool.length];
@@ -100,7 +110,7 @@ export function GameOverModal({
                   : '3px 3px 0 #2B3A42',
               }}
             >
-              {isCleared ? '黄金射手' : info?.title ?? '挑战失败'}
+              {isCleared ? clearHeroTitle : info?.title ?? '挑战失败'}
             </h2>
 
             <p

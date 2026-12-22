@@ -533,7 +533,7 @@ export function HUD({
           const fillPct =
             hud.styleRank === 'SSS' ? Math.min(100, hud.styleMeter - 500) : tierPct;
           return (
-            <div className="pointer-events-none fixed right-4 top-24 z-20 flex flex-col items-end sm:right-7 sm:top-24">
+            <div className="pointer-events-none fixed right-4 top-24 z-20 flex flex-col items-end sm:right-7 sm:top-24 portrait:top-36">
               <div
                 key={hud.styleRank}
                 className="animate-dmc-pop flex flex-col items-center"

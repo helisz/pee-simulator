@@ -88,7 +88,7 @@ export const useGameStore = create<GameStore>((set) => ({
   walletPoints: loadWalletPoints(),
   showLeaderboard: false,
   inputMode: detectInputMode(),
-  showInputModal: true,
+  showInputModal: false,
   updateHud: (snapshot) => set({ hud: snapshot }),
   addRecord: (record) => {
     const updated = saveRecord(record);

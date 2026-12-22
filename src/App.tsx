@@ -47,21 +47,24 @@ export function App() {
   }, []);
 
   const bestScore = records.length > 0 ? records[0].highScore : 0;
+  void bestScore;
 
   return (
     <div className="relative h-full w-full overflow-hidden bg-[#E4F1EC]">
       {/* PixiJS v8 Fullscreen Canvas */}
       <div ref={containerRef} className="absolute inset-0 h-full w-full" />
 
-      {/* Top HUD */}
-      <HUD
-        hud={hud}
-        walletPoints={walletPoints}
-        inputMode={inputMode}
-        onToggleMute={() => engineRef.current?.toggleMute()}
-        onOpenLeaderboard={() => setShowLeaderboard(true)}
-        onOpenInputModal={() => setShowInputModal(true)}
-      />
+      {/* Top HUD (hidden on Home / Gender / Briefing screens) */}
+      {hud.phase !== 'title' && !showBriefing && !showGenderSelect && (
+        <HUD
+          hud={hud}
+          walletPoints={walletPoints}
+          inputMode={inputMode}
+          onToggleMute={() => engineRef.current?.toggleMute()}
+          onOpenLeaderboard={() => setShowLeaderboard(true)}
+          onOpenInputModal={() => setShowInputModal(true)}
+        />
+      )}
 
       {/* Bottom Dual Controls (hidden while briefing or gender modal is open) */}
       {!showBriefing && !showGenderSelect && (
@@ -81,26 +84,23 @@ export function App() {
         />
       )}
 
-      {/* Title Screen */}
+      {/* Home Screen */}
       {hud.phase === 'title' && !showGenderSelect && (
         <StartOverlay
-          levelId={hud.levelId}
-          seed={hud.seed}
-          env={hud.env}
-          bestScore={bestScore}
           walletPoints={walletPoints}
+          inputMode={inputMode}
+          muted={hud.muted}
           onStart={() => setShowGenderSelect(true)}
-          onRandomize={() => {
-            const next = generateLevel(hud.levelId);
-            engineRef.current?.setLevelPreview(next);
-          }}
           onOpenLeaderboard={() => setShowLeaderboard(true)}
+          onOpenInputModal={() => setShowInputModal(true)}
+          onToggleMute={() => engineRef.current?.toggleMute()}
         />
       )}
 
       {/* Gender Selection Modal (Left: Male, Right: Female Coming Soon) */}
       {showGenderSelect && (
         <GenderSelectModal
+          onBack={() => setShowGenderSelect(false)}
           onSelectMale={() => {
             setShowGenderSelect(false);
             engineRef.current?.startGame();
@@ -109,13 +109,30 @@ export function App() {
         />
       )}
 
-      {/* Pre-level Negative Effects & Disease 3-Pick-1 Briefing Modal */}
+      {/* Unified Challenge / Level Briefing Page */}
       {hud.phase === 'aiming' && showBriefing && (
         <LevelBriefingModal
           levelId={hud.levelId}
           seed={hud.seed}
           env={hud.env}
           onSelectDisease={(id) => engineRef.current?.selectDisease(id)}
+          onRandomize={
+            hud.levelId === 1
+              ? () => {
+                  const next = generateLevel(1);
+                  engineRef.current?.startGame(next);
+                }
+              : undefined
+          }
+          onBack={() => {
+            setShowBriefing(false);
+            if (hud.levelId === 1) {
+              engineRef.current?.returnToTitle();
+              setShowGenderSelect(true);
+            } else {
+              engineRef.current?.returnToTitle();
+            }
+          }}
           onConfirm={() => setShowBriefing(false)}
         />
       )}

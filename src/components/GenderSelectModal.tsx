@@ -1,25 +1,37 @@
-import { Lock, Play } from 'lucide-react';
+import { ArrowLeft, Lock, Play } from 'lucide-react';
 import { PaperPins } from './PaperPins';
 
 interface GenderSelectModalProps {
   onSelectMale: () => void;
+  onBack: () => void;
 }
 
 const BASE = import.meta.env.BASE_URL || '/';
 
-export function GenderSelectModal({ onSelectMale }: GenderSelectModalProps) {
+export function GenderSelectModal({
+  onSelectMale,
+  onBack,
+}: GenderSelectModalProps) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#2B3A42]/55 p-3 backdrop-blur-[2px]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#E4F1EC] p-3">
       <div className="paper-sheet modal-sheet-fit flex w-full max-w-lg flex-col gap-3 p-4 sm:gap-4 sm:p-6">
         <PaperPins size="md" color="#FFD43B" />
 
-        <div className="text-center">
-          <div className="inline-block border-2 border-[#2B3A42] bg-[#FFE800] px-2.5 py-0.5 text-[10px] font-black tracking-widest text-[#2B3A42]">
-            CHARACTER SELECT
+        <div className="relative flex items-center justify-center">
+          <button
+            id="btn-gender-back"
+            type="button"
+            onClick={onBack}
+            className="btn-secondary absolute left-0 inline-flex items-center gap-1 px-2.5 py-1 text-xs font-black"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            上一步
+          </button>
+          <div className="text-center">
+            <h2 className="modal-landscape-compact-title text-xl font-black tracking-tight text-[#2B3A42] sm:text-2xl">
+              选择角色性别
+            </h2>
           </div>
-          <h2 className="modal-landscape-compact-title mt-1.5 text-2xl font-black tracking-tight text-[#2B3A42] sm:text-3xl">
-            选择角色性别
-          </h2>
         </div>
 
         {/* Side-by-side Left (Male) & Right (Female - Coming Soon) */}
