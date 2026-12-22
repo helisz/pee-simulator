@@ -302,5 +302,7 @@ export const WORLD = {
   orbitEscapeHeight: 1.15, // meters above floor
   cleanlinessLossFloor: 0.35,
   cleanlinessLossRim: 0.42,
-  cleanlinessLossCeiling: 0.85,
+  cleanlinessLossCeiling: 0.8,
+  cleanlinessGainWater: 0.16,
+  cleanlinessGainInnerWall: 0.08,
 } as const;

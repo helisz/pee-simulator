@@ -17,6 +17,7 @@ import {
   Maximize2,
   Minimize2,
   Stethoscope,
+  Heart,
 } from 'lucide-react';
 import type { HudSnapshot, InputMode } from '../types/game';
 import { PLANETS, STYLE_RANKS, TRAIT_META } from '../game/constants';
@@ -42,6 +43,8 @@ export function HUD({
   const [isFullscreen, setIsFullscreen] = useState(false);
   const prevScoreRef = useRef(hud.score);
   const [scoreBump, setScoreBump] = useState(0);
+  const prevCleanRef = useRef(hud.cleanliness);
+  const [cleanTrend, setCleanTrend] = useState<'up' | 'down' | 'idle'>('idle');
 
   useEffect(() => {
     const onFsChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
@@ -56,6 +59,20 @@ export function HUD({
     prevScoreRef.current = hud.score;
   }, [hud.score]);
 
+  useEffect(() => {
+    const diff = hud.cleanliness - prevCleanRef.current;
+    prevCleanRef.current = hud.cleanliness;
+    if (diff > 0) {
+      setCleanTrend('up');
+    } else if (diff < 0) {
+      setCleanTrend('down');
+    } else {
+      return;
+    }
+    const timer = window.setTimeout(() => setCleanTrend('idle'), 260);
+    return () => window.clearTimeout(timer);
+  }, [hud.cleanliness]);
+
   const toggleFullscreen = () => {
     if (!document.fullscreenElement) {
       void document.documentElement.requestFullscreen?.().catch(() => {});
@@ -66,7 +83,16 @@ export function HUD({
 
   const planet = PLANETS[hud.env.planet];
   const volumePct = Math.max(0, Math.min(100, hud.volumeRatio * 100));
+  const cleanPct = Math.max(0, Math.min(100, hud.cleanliness));
+  const isLowClean = cleanPct < 25;
   const isDraining = hud.phase === 'playing' && hud.volumeRatio > 0;
+
+  const cleanBarGradient =
+    cleanPct > 50
+      ? 'linear-gradient(90deg, #20C997 0%, #51CF66 100%)'
+      : cleanPct >= 25
+      ? 'linear-gradient(90deg, #F59F00 0%, #FCC419 100%)'
+      : 'linear-gradient(90deg, #E03131 0%, #FF5E3A 100%)';
 
   const liquidGradient =
     hud.volumeRatio > 0.5
@@ -153,13 +179,39 @@ export function HUD({
               )}
             </div>
 
-            <div className="h-2 w-28 overflow-hidden rounded-full border-2 border-[#2B3A42] bg-[#FFFDF7] md:w-36">
-              <div
-                className={`h-full rounded-full transition-all duration-150 ${
-                  hud.cleanliness < 35 ? 'bg-[#FF5E3A]' : 'bg-[#74C0FC]'
+            <div
+              className={`flex items-center gap-1.5 ${
+                isLowClean || cleanTrend === 'down' ? 'animate-alert-shake' : ''
+              }`}
+              title="稳定度"
+            >
+              <Heart
+                className={`h-4 w-4 shrink-0 stroke-[2.5] transition-transform ${
+                  isLowClean
+                    ? 'fill-[#FF5E3A] text-[#2B3A42] scale-110'
+                    : cleanTrend === 'up'
+                    ? 'fill-[#51CF66] text-[#2B3A42] scale-115'
+                    : 'fill-[#20C997] text-[#2B3A42]'
                 }`}
-                style={{ width: `${hud.cleanliness}%` }}
               />
+              <div
+                className="relative h-3.5 w-32 overflow-hidden rounded-full border-2 border-[#2B3A42] bg-[#FFFDF7] shadow-[2px_2px_0_rgba(43,58,66,0.2)] md:w-44"
+                style={{
+                  boxShadow:
+                    cleanTrend === 'up'
+                      ? '0 0 10px rgba(81, 207, 102, 0.75)'
+                      : cleanTrend === 'down'
+                      ? '0 0 10px rgba(255, 94, 58, 0.75)'
+                      : undefined,
+                }}
+              >
+                <div
+                  className="relative h-full rounded-full transition-[width] duration-100"
+                  style={{ width: `${cleanPct}%`, background: cleanBarGradient }}
+                >
+                  <div className="pointer-events-none absolute inset-x-1 top-0.5 h-1 rounded-full bg-white/45" />
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -304,6 +356,40 @@ export function HUD({
                 x{hud.combo}
               </span>
             )}
+          </div>
+
+          <div
+            className={`flex items-center gap-1 ${
+              isLowClean || cleanTrend === 'down' ? 'animate-alert-shake' : ''
+            }`}
+          >
+            <Heart
+              className={`h-3.5 w-3.5 shrink-0 stroke-[2.5] transition-transform ${
+                isLowClean
+                  ? 'fill-[#FF5E3A] text-[#2B3A42] scale-110'
+                  : cleanTrend === 'up'
+                  ? 'fill-[#51CF66] text-[#2B3A42] scale-115'
+                  : 'fill-[#20C997] text-[#2B3A42]'
+              }`}
+            />
+            <div
+              className="relative h-3 w-32 overflow-hidden rounded-full border-2 border-[#2B3A42] bg-[#FFFDF7] shadow-[2px_2px_0_rgba(43,58,66,0.2)]"
+              style={{
+                boxShadow:
+                  cleanTrend === 'up'
+                    ? '0 0 8px rgba(81, 207, 102, 0.75)'
+                    : cleanTrend === 'down'
+                    ? '0 0 8px rgba(255, 94, 58, 0.75)'
+                    : undefined,
+              }}
+            >
+              <div
+                className="relative h-full rounded-full transition-[width] duration-100"
+                style={{ width: `${cleanPct}%`, background: cleanBarGradient }}
+              >
+                <div className="pointer-events-none absolute inset-x-1 top-0.5 h-0.5 rounded-full bg-white/45" />
+              </div>
+            </div>
           </div>
         </div>
       </div>

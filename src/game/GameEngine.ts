@@ -1128,6 +1128,7 @@ export class GameEngine {
     if (isMain) this.collectedVolume += 1.0;
     this.combo++;
     if (this.combo > this.maxCombo) this.maxCombo = this.combo;
+    this.cleanliness = Math.min(100, this.cleanliness + WORLD.cleanlinessGainWater);
     this.addStyle(GAME_CONFIG.styleGainWater);
     const bonus = Math.min(2, 1 + Math.floor(this.combo / 25) * 0.25);
     this.score += Math.round(100 * bonus);
@@ -1143,6 +1144,10 @@ export class GameEngine {
     this.hitsGood++;
     this.hitThisStep = true;
     if (isMain) this.collectedVolume += 0.85;
+    this.cleanliness = Math.min(
+      100,
+      this.cleanliness + WORLD.cleanlinessGainInnerWall
+    );
     this.addStyle(GAME_CONFIG.styleGainInnerWall);
     this.score += 50;
     this.sound.playWallHit();
