@@ -12,6 +12,7 @@ import {
   Github,
   ShoppingBag,
   BookOpen,
+  RefreshCw,
 } from 'lucide-react';
 import type { InputMode } from '../types/game';
 import { PaperPins } from './PaperPins';
@@ -38,6 +39,27 @@ export function StartOverlay({
   onToggleMute,
 }: StartOverlayProps) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const handleForceRefresh = async () => {
+    if (refreshing) return;
+    setRefreshing(true);
+    try {
+      if ('caches' in window) {
+        const keys = await caches.keys();
+        await Promise.all(keys.map((key) => caches.delete(key)));
+      }
+      if ('serviceWorker' in navigator) {
+        const registrations = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(registrations.map((reg) => reg.unregister()));
+      }
+    } catch {
+      // Ignore cache API errors and still force reload below
+    }
+    const url = new URL(window.location.href);
+    url.searchParams.set('_r', Date.now().toString());
+    window.location.replace(url.toString());
+  };
 
   return (
     <div className="fixed inset-0 z-30 flex flex-col justify-between bg-[#E4F1EC] p-3 sm:p-5">
@@ -65,7 +87,21 @@ export function StartOverlay({
           </span>
         </div>
 
-        <div className="relative">
+        <div className="relative flex items-center gap-1.5">
+          <button
+            id="btn-home-refresh"
+            type="button"
+            onClick={() => void handleForceRefresh()}
+            disabled={refreshing}
+            aria-label="清空缓存并刷新"
+            title="清空缓存并刷新"
+            className="hud-card flex h-9 items-center justify-center px-2.5 text-[#2B3A42] transition hover:bg-[#F4F1E6] disabled:opacity-60 sm:h-10 sm:px-3"
+          >
+            <RefreshCw
+              className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`}
+            />
+          </button>
+
           <button
             id="btn-home-menu"
             type="button"
@@ -214,6 +250,12 @@ export function StartOverlay({
 
       {/* Bottom Action Area: Row 1 = Start (Yellow), Row 2 = Controls + Leaderboard (White) */}
       <div className="relative z-10 mx-auto flex w-full max-w-md flex-col gap-3 pb-1">
+        <div
+          id="app-version-info"
+          className="text-center text-[10px] font-semibold tracking-wide text-[#435763]/80 sm:text-xs"
+        >
+          版本 {__APP_BUILD_TIME__}
+        </div>
         <button
           id="btn-start-game"
           type="button"
