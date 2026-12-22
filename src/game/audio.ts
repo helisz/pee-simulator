@@ -156,6 +156,25 @@ export class SoundEngine {
     osc.stop(now + 0.2);
   }
 
+  public playGhostScare(): void {
+    if (this.muted || !this.ctx || this.ctx.state !== 'running') return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    osc.type = 'sine';
+    // Playful spooky "ooo-waaah!" wobble
+    osc.frequency.setValueAtTime(520, now);
+    osc.frequency.exponentialRampToValueAtTime(760, now + 0.14);
+    osc.frequency.exponentialRampToValueAtTime(420, now + 0.36);
+    osc.frequency.exponentialRampToValueAtTime(620, now + 0.52);
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.08, now + 0.08);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.58);
+    osc.connect(gain).connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.6);
+  }
+
   public playElectricZap(): void {
     if (this.muted || !this.ctx || this.ctx.state !== 'running') return;
     const now = this.ctx.currentTime;

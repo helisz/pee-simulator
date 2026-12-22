@@ -2,7 +2,14 @@ import { create } from 'zustand';
 import type { HudSnapshot, InputMode, LevelRecord } from '../types/game';
 import { createStarterLevel } from '../game/random';
 import { WORLD } from '../game/constants';
-import { clearRecords, loadRecords, saveRecord } from '../game/storage';
+import {
+  addWalletPoints as persistAddPoints,
+  clearRecords,
+  loadRecords,
+  loadWalletPoints,
+  saveRecord,
+  spendWalletPoints as persistSpendPoints,
+} from '../game/storage';
 
 function detectInputMode(): InputMode {
   if (typeof window === 'undefined') return 'keyboard';
@@ -36,6 +43,7 @@ export const initialHudSnapshot: HudSnapshot = {
   isMorningWood: false,
   isOldLegend: false,
   isShivering: false,
+  isGhostScare: false,
   isFreezingEnv: false,
   isColdEnv: false,
   aimDistanceStatus: 'optimal',
@@ -45,6 +53,7 @@ export const initialHudSnapshot: HudSnapshot = {
   hitsGood: 0,
   hitsMiss: 0,
   accuracy: 100,
+  earnedPoints: 0,
   gameOver: null,
   incident: {
     playerX: 1.15,
@@ -59,11 +68,14 @@ export const initialHudSnapshot: HudSnapshot = {
 interface GameStore {
   hud: HudSnapshot;
   records: LevelRecord[];
+  walletPoints: number;
   showLeaderboard: boolean;
   inputMode: InputMode;
   showInputModal: boolean;
   updateHud: (snapshot: HudSnapshot) => void;
   addRecord: (record: LevelRecord) => void;
+  addWalletPoints: (delta: number) => void;
+  spendWalletPoints: (cost: number) => boolean;
   clearAllRecords: () => void;
   setShowLeaderboard: (open: boolean) => void;
   setInputMode: (mode: InputMode) => void;
@@ -73,6 +85,7 @@ interface GameStore {
 export const useGameStore = create<GameStore>((set) => ({
   hud: initialHudSnapshot,
   records: loadRecords(),
+  walletPoints: loadWalletPoints(),
   showLeaderboard: false,
   inputMode: detectInputMode(),
   showInputModal: true,
@@ -80,6 +93,15 @@ export const useGameStore = create<GameStore>((set) => ({
   addRecord: (record) => {
     const updated = saveRecord(record);
     set({ records: updated });
+  },
+  addWalletPoints: (delta) => {
+    const next = persistAddPoints(delta);
+    set({ walletPoints: next });
+  },
+  spendWalletPoints: (cost) => {
+    const res = persistSpendPoints(cost);
+    set({ walletPoints: res.balance });
+    return res.ok;
   },
   clearAllRecords: () => {
     clearRecords();

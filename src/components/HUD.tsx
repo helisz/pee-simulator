@@ -18,6 +18,9 @@ import {
   Minimize2,
   Stethoscope,
   Heart,
+  Coins,
+  ShoppingBag,
+  Ghost,
 } from 'lucide-react';
 import type { HudSnapshot, InputMode } from '../types/game';
 import { PLANETS, STYLE_RANKS, TRAIT_META } from '../game/constants';
@@ -26,6 +29,7 @@ import { PaperPins } from './PaperPins';
 
 interface HUDProps {
   hud: HudSnapshot;
+  walletPoints: number;
   inputMode: InputMode;
   onToggleMute: () => void;
   onOpenLeaderboard: () => void;
@@ -34,6 +38,7 @@ interface HUDProps {
 
 export function HUD({
   hud,
+  walletPoints,
   inputMode,
   onToggleMute,
   onOpenLeaderboard,
@@ -249,8 +254,29 @@ export function HUD({
 
           {/* Compact Paper Dropdown Menu */}
           {menuOpen && (
-            <div className="paper-sheet pointer-events-auto absolute right-0 top-12 z-40 flex w-44 flex-col p-1.5">
+            <div className="paper-sheet pointer-events-auto absolute right-0 top-12 z-40 flex w-48 flex-col p-1.5">
               <PaperPins size="sm" color="#94a3b8" />
+              <div className="mb-1 flex items-center justify-between border-b border-[#2B3A42]/20 bg-[#FFF9DB] px-3 py-1.5 text-xs font-black text-[#2B3A42]">
+                <span className="inline-flex items-center gap-1">
+                  <Coins className="h-3.5 w-3.5 text-[#E67700]" />
+                  黄金积分
+                </span>
+                <span className="tabular-nums text-[#D9480F]">{walletPoints}</span>
+              </div>
+
+              <div
+                aria-disabled="true"
+                className="flex cursor-not-allowed items-center justify-between px-3 py-2 text-left text-xs font-black text-[#64748B] opacity-75"
+              >
+                <span className="inline-flex items-center gap-2">
+                  <ShoppingBag className="h-4 w-4" />
+                  积分商店
+                </span>
+                <span className="border border-[#2B3A42]/30 bg-[#F4F1E6] px-1 py-0.5 text-[9px]">
+                  即将到来
+                </span>
+              </div>
+
               <button
                 id="btn-input-mode"
                 type="button"
@@ -464,6 +490,13 @@ export function HUD({
           {hud.isShivering && (
             <span className="animate-alert-shake inline-flex items-center gap-1 border-2 border-[#2B3A42] bg-[#74C0FC] px-2 py-0.5 text-[11px] font-black text-[#2B3A42]">
               打颤中!
+            </span>
+          )}
+
+          {hud.isGhostScare && (
+            <span className="animate-alert-shake inline-flex items-center gap-1 border-2 border-[#2B3A42] bg-[#2B3A42] px-2.5 py-0.5 text-[11px] font-black text-[#FFE800]">
+              <Ghost className="h-3.5 w-3.5" />
+              窗外有鬼!
             </span>
           )}
 

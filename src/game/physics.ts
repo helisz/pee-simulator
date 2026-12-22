@@ -177,6 +177,7 @@ export interface EmitterParams {
   playerYawDeg: number; // right-hand controlled yaw
   isMorningWood: boolean;
   isShivering: boolean;
+  isGhostScared?: boolean;
   hasBifurcation: boolean;
   isDrunk: boolean;
   diseases?: DiseaseId[];
@@ -338,6 +339,7 @@ export function computeLaunchVelocity(
     playerYawDeg,
     isMorningWood,
     isShivering,
+    isGhostScared,
     isDrunk,
     diseases,
     timeSec,
@@ -374,6 +376,8 @@ export function computeLaunchVelocity(
   const speed = 3.6 * ageFactor * curve * morningBoost * dMod.speedMult;
 
   const shiverOffset = isShivering ? Math.sin(timeSec * 44) * 7.5 : 0;
+  const ghostPitch = isGhostScared ? Math.sin(timeSec * 28) * 6.5 : 0;
+  const ghostYaw = isGhostScared ? Math.cos(timeSec * 24) * 4.5 : 0;
   const drunkOffset = isDrunk ? Math.sin(timeSec * 2.4) * 4.2 : 0;
   const drunkYawOffset = isDrunk ? Math.cos(timeSec * 2.0) * 3.2 : 0;
   const ageJitter =
@@ -391,11 +395,22 @@ export function computeLaunchVelocity(
     -25,
     Math.min(
       78,
-      playerPitchDeg + shiverOffset + drunkOffset + ageJitter + dMod.pitchOffset + scatterPitch
+      playerPitchDeg +
+        shiverOffset +
+        ghostPitch +
+        drunkOffset +
+        ageJitter +
+        dMod.pitchOffset +
+        scatterPitch
     )
   );
   const finalYawDeg =
-    playerYawDeg + shiverOffset * 0.5 + drunkYawOffset + dMod.yawOffset + scatterYaw;
+    playerYawDeg +
+    shiverOffset * 0.5 +
+    ghostYaw +
+    drunkYawOffset +
+    dMod.yawOffset +
+    scatterYaw;
 
   const finalPitchRad = (finalPitchDeg * Math.PI) / 180;
   const finalYawRad = (finalYawDeg * Math.PI) / 180;

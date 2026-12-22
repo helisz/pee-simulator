@@ -33,6 +33,7 @@ import {
 } from './physics';
 import { SoundEngine } from './audio';
 import { createStarterLevel, generateLevel } from './random';
+import { computeGoldenPoints } from './storage';
 import {
   loadFallbackImages,
   loadGameTextures,
@@ -50,6 +51,7 @@ interface FloatingLabel {
 export interface EngineCallbacks {
   onHudUpdate: (snapshot: HudSnapshot) => void;
   onRecordSave: (record: LevelRecord) => void;
+  onPointsEarned?: (delta: number) => void;
 }
 
 export class GameEngine {
@@ -63,6 +65,9 @@ export class GameEngine {
   private worldLayer = new Container();
   private bgSprite = new Sprite();
   private bgGraphics = new Graphics();
+  private ghostLayer = new Container();
+  private ghostSprite = new Sprite();
+  private ghostMaskGraphics = new Graphics();
   private decalGraphics = new Graphics();
   private iceDecalLayer = new Container();
   private iceSprites = new Map<number, Sprite>();
@@ -127,6 +132,11 @@ export class GameEngine {
 
   // Shivering state
   private shiverCooldown = 4.5;
+  private ghostWillAppear = false;
+  private ghostTriggerVol = 0.5;
+  private ghostElapsed = -1;
+  private ghostTriggered = false;
+  private earnedPoints = 0;
   private shiverActiveTimer = 0;
 
   // Scoring & stats
@@ -226,9 +236,15 @@ export class GameEngine {
       this.handSprite.visible = false;
 
       this.bgSprite.visible = false;
+      this.ghostSprite.anchor.set(0.5, 1.0);
+      this.ghostSprite.visible = false;
+      this.ghostLayer.addChild(this.ghostSprite);
+      this.ghostLayer.mask = this.ghostMaskGraphics;
       this.worldLayer.addChild(
         this.bgSprite,
         this.bgGraphics,
+        this.ghostMaskGraphics,
+        this.ghostLayer,
         this.decalGraphics,
         this.iceDecalLayer,
         this.toiletBackGraphics,
@@ -261,6 +277,7 @@ export class GameEngine {
         this.forearmSprite.visible = true;
         this.handSprite.texture = loaded.flashlightHand;
         this.handSprite.visible = true;
+        this.ghostSprite.texture = loaded.ghostWindow;
         this.render();
       });
 
@@ -543,6 +560,12 @@ export class GameEngine {
 
     this.shiverActiveTimer = 0;
     this.shiverCooldown = this.level.env.temperature <= 0 ? 2.4 : 4.5;
+    // Window ghost scare: L2+, ~34% chance once per round between 30%-72% drained
+    this.ghostWillAppear = this.level.levelId >= 2 && Math.random() < 0.34;
+    this.ghostTriggerVol = 0.28 + Math.random() * 0.42;
+    this.ghostElapsed = -1;
+    this.ghostTriggered = false;
+    this.earnedPoints = 0;
   }
 
   private handleResize(): void {
@@ -751,6 +774,30 @@ export class GameEngine {
     }
     const isShivering = this.shiverActiveTimer > 0;
 
+    // 4b. Window Ghost Scare event (L2+, once per round, brief 0.8s curve shudder)
+    if (
+      this.ghostWillAppear &&
+      !this.ghostTriggered &&
+      this.volumeRatio <= this.ghostTriggerVol &&
+      this.volumeRatio > 0.12
+    ) {
+      this.ghostTriggered = true;
+      this.ghostElapsed = 0;
+      this.sound.playGhostScare();
+      this.spawnFloatingText(
+        '! 窗外有鬼!',
+        this.playerX,
+        this.playerY + 2.32,
+        this.playerZ,
+        PALETTE.coralAlert,
+        true
+      );
+    }
+    if (this.ghostElapsed >= 0 && this.ghostElapsed < 1.8) {
+      this.ghostElapsed += dt;
+    }
+    const isGhostScared = this.ghostElapsed >= 0.2 && this.ghostElapsed <= 1.05;
+
     // 5. Orbit escape check (very low gravity + high pressure recoil)
     if (env.gravityG <= 0.16 && this.volumeRatio > 0.15) {
       const recoil = (isMorningWood ? 0.55 : 0.22) * (0.2 / Math.max(0.05, env.gravityG));
@@ -798,6 +845,7 @@ export class GameEngine {
           playerYawDeg: this.playerYawDeg,
           isMorningWood,
           isShivering,
+          isGhostScared,
           hasBifurcation: hasBifurcation || dMod.bifurcate,
           isDrunk,
           diseases: env.diseases,
@@ -1424,6 +1472,8 @@ export class GameEngine {
     this.phase = 'gameover';
     this.gameOverReason = reason;
     this.gameOverInfo = this.buildGameOverInfo(reason);
+    this.earnedPoints = computeGoldenPoints('F', this.level.levelId);
+    this.callbacks.onPointsEarned?.(this.earnedPoints);
     if (reason === 'SLIP_AND_FALL') {
       this.sound.playSlip();
     } else if (reason === 'CEILING_BREACH') {
@@ -1439,6 +1489,12 @@ export class GameEngine {
     this.phase = 'cleared';
     this.gameOverReason = null;
     this.gameOverInfo = null;
+    const total = this.hitsPerfect + this.hitsGood + this.hitsMiss;
+    const accuracy =
+      total > 0 ? Math.round(((this.hitsPerfect + this.hitsGood) / total) * 100) : 100;
+    const finalRank = this.getFinalRankByAccuracy(accuracy, total);
+    this.earnedPoints = computeGoldenPoints(finalRank, this.level.levelId);
+    this.callbacks.onPointsEarned?.(this.earnedPoints);
     this.sound.playClearFanfare();
     this.saveCurrentRecord('cleared');
     this.pushHudSnapshot();
@@ -1501,6 +1557,7 @@ export class GameEngine {
       isMorningWood,
       isOldLegend,
       isShivering: this.shiverActiveTimer > 0,
+      isGhostScare: this.ghostElapsed >= 0 && this.ghostElapsed < 1.8,
       isFreezingEnv: env.temperature <= 0,
       isColdEnv: env.temperature <= 14,
       aimDistanceStatus: this.getAimDistanceInfo().status,
@@ -1516,6 +1573,7 @@ export class GameEngine {
       hitsGood: this.hitsGood,
       hitsMiss: this.hitsMiss,
       accuracy,
+      earnedPoints: this.earnedPoints,
       gameOver: this.gameOverInfo,
       incident: {
         playerX: this.playerX,
@@ -1861,6 +1919,52 @@ export class GameEngine {
     }
   }
 
+  private renderWindowGhost(
+    wx: number,
+    wy: number,
+    ww: number,
+    wh: number,
+    s: number
+  ): void {
+    this.ghostMaskGraphics.clear();
+    if (
+      !this.textures?.ghostWindow ||
+      this.ghostElapsed < 0 ||
+      this.ghostElapsed >= 1.8
+    ) {
+      this.ghostSprite.visible = false;
+      return;
+    }
+
+    const t = this.ghostElapsed;
+    // 0..0.35: rise up into window; 0.35..1.25: spooky playful wiggle; 1.25..1.8: drop & fade
+    let peek = 1;
+    let alpha = 0.94;
+    if (t < 0.35) {
+      const p = t / 0.35;
+      peek = 1 - Math.pow(1 - p, 3);
+      alpha = 0.3 + p * 0.64;
+    } else if (t > 1.25) {
+      const p = (t - 1.25) / 0.55;
+      peek = Math.max(0, 1 - p * p);
+      alpha = Math.max(0, 0.94 * (1 - p));
+    }
+
+    this.ghostMaskGraphics.beginPath().rect(wx, wy, ww, wh).fill({ color: 0xffffff });
+    this.ghostSprite.texture = this.textures.ghostWindow;
+    const targetH = Math.min(wh * 0.88, 128 * s);
+    const scale = targetH / Math.max(1, this.ghostSprite.texture.height);
+    this.ghostSprite.scale.set(scale);
+    this.ghostSprite.anchor.set(0.5, 1.0);
+    const swayX = Math.sin(t * 14) * 8 * s;
+    const bobY = Math.sin(t * 11) * 4 * s;
+    this.ghostSprite.x = wx + ww * 0.62 + swayX;
+    this.ghostSprite.y = wy + wh + (1 - peek) * targetH * 0.95 + bobY;
+    this.ghostSprite.rotation = Math.sin(t * 12) * 0.09;
+    this.ghostSprite.alpha = alpha;
+    this.ghostSprite.visible = true;
+  }
+
   private renderBackground(): void {
     const g = this.bgGraphics;
     g.clear();
@@ -1884,6 +1988,11 @@ export class GameEngine {
       this.bgSprite.scale.set(scale);
       this.bgSprite.x = (this.viewW - tex.width * scale) * 0.5;
       this.bgSprite.y = (this.viewH - tex.height * scale) * 0.5;
+
+      // Render ghost inside Mars porthole window when active
+      const winTL = this.proj(0.85, 2.02, -1.05);
+      const winBR = this.proj(2.15, 1.24, -1.05);
+      this.renderWindowGhost(winTL.sx, winTL.sy, winBR.sx - winTL.sx, winBR.sy - winTL.sy, s);
 
       // Subtle floor distance guide line so player still reads sweet spot cleanly
       const guideA = this.proj(WORLD.floorMinX, 0.005, 0);
@@ -1998,6 +2107,9 @@ export class GameEngine {
       .stroke({ color: PALETTE.ceramicWhite, width: 3.5 * s });
     g.beginPath().moveTo(midL.sx, midL.sy).lineTo(midR.sx, midR.sy)
       .stroke({ color: PALETTE.ceramicWhite, width: 3 * s });
+
+    // Window Ghost Scare sprite (masked cleanly inside window bounds)
+    this.renderWindowGhost(winTL.sx, winTL.sy, winBR.sx - winTL.sx, winBR.sy - winTL.sy, s);
 
     // Oblique floor slab with cohesive planet palette
     const fTL = this.proj(-0.15, 0, -1.05);
@@ -2587,7 +2699,12 @@ export class GameEngine {
     g.ellipse(shadowPos.sx, shadowPos.sy, 38 * s * shadowShrink, 16 * s * shadowShrink)
       .fill({ color: PALETTE.navyDenim, alpha: 0.18 * shadowShrink });
 
-    const jitterX = isShivering ? Math.sin(this.timeSec * 65) * 5.5 * s : 0;
+    const isGhostScared = this.ghostElapsed >= 0.2 && this.ghostElapsed <= 1.05;
+    const jitterX = isGhostScared
+      ? Math.sin(this.timeSec * 78) * 7.5 * s
+      : isShivering
+      ? Math.sin(this.timeSec * 65) * 5.5 * s
+      : 0;
     const base = this.proj(this.playerX, this.playerY, this.playerZ);
     const px = base.sx + jitterX;
     const py = base.sy;

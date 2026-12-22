@@ -160,6 +160,7 @@ export interface HudSnapshot {
   isMorningWood: boolean;
   isOldLegend: boolean;
   isShivering: boolean;
+  isGhostScare: boolean;
   isFreezingEnv: boolean;
   isColdEnv: boolean;
   aimDistanceStatus: 'optimal' | 'too_close' | 'too_far';
@@ -169,6 +170,7 @@ export interface HudSnapshot {
   hitsGood: number;
   hitsMiss: number;
   accuracy: number; // 0..100
+  earnedPoints: number; // Golden Points earned this round
   gameOver: GameOverInfo | null;
   incident: IncidentSnapshot;
   muted: boolean;

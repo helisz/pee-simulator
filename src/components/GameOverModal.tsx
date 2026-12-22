@@ -5,6 +5,7 @@ import {
   AlertOctagon,
   CheckCircle2,
   Stethoscope,
+  Coins,
 } from 'lucide-react';
 import type { HudSnapshot } from '../types/game';
 import { DISEASE_CATALOG } from '../game/diseases';
@@ -13,6 +14,7 @@ import { PaperPins } from './PaperPins';
 
 interface GameOverModalProps {
   hud: HudSnapshot;
+  walletPoints: number;
   onRetry: () => void;
   onNext: () => void;
   onOpenLeaderboard: () => void;
@@ -43,6 +45,7 @@ const FAIL_TAUNTS: Record<string, string[]> = {
 
 export function GameOverModal({
   hud,
+  walletPoints,
   onRetry,
   onNext,
   onOpenLeaderboard,
@@ -165,6 +168,21 @@ export function GameOverModal({
                 洁净
               </div>
             </div>
+          </div>
+
+          {/* Golden Points (黄金积分) reward summary */}
+          <div className="flex items-center justify-between gap-2 border-2 border-[#2B3A42] bg-[#FFF9DB] px-2.5 py-1.5 text-xs font-black text-[#2B3A42]">
+            <span className="inline-flex items-center gap-1.5">
+              <Coins className="h-4 w-4 text-[#E67700]" />
+              本局获得{' '}
+              <span className="tabular-nums text-[#D9480F]">
+                +{hud.earnedPoints}
+              </span>{' '}
+              黄金积分
+            </span>
+            <span className="border border-[#2B3A42]/40 bg-[#FFFDF7] px-1.5 py-0.5 text-[11px] tabular-nums text-[#435763]">
+              累计 {walletPoints}
+            </span>
           </div>
 
           {/* Leaderboard link inside left column on mobile landscape */}

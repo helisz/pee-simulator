@@ -1,4 +1,4 @@
-import { Play, Shuffle, Trophy, Thermometer, Wind, Sparkles } from 'lucide-react';
+import { Play, Shuffle, Trophy, Thermometer, Wind, Sparkles, Coins } from 'lucide-react';
 import type { EnvSnapshot } from '../types/game';
 import { PLANETS, TRAIT_META } from '../game/constants';
 import { PaperPins } from './PaperPins';
@@ -8,6 +8,7 @@ interface StartOverlayProps {
   seed: string;
   env: EnvSnapshot;
   bestScore: number;
+  walletPoints: number;
   onStart: () => void;
   onRandomize: () => void;
   onOpenLeaderboard: () => void;
@@ -18,6 +19,7 @@ export function StartOverlay({
   seed,
   env,
   bestScore,
+  walletPoints,
   onStart,
   onRandomize,
   onOpenLeaderboard,
@@ -42,9 +44,10 @@ export function StartOverlay({
           >
             黄金抛物线
           </h1>
-          <p className="text-[11px] font-black tracking-[0.22em] text-[#435763]">
-            GOLDEN ARC · v3.5
-          </p>
+          <div className="mt-0.5 inline-flex items-center gap-1.5 border-2 border-[#2B3A42] bg-[#FFF9DB] px-2.5 py-0.5 text-xs font-black text-[#2B3A42] shadow-[2px_2px_0_rgba(43,58,66,0.2)]">
+            <Coins className="h-3.5 w-3.5 text-[#E67700]" />
+            黄金积分：<span className="tabular-nums text-[#D9480F]">{walletPoints}</span>
+          </div>
         </div>
 
         {/* Right column on mobile landscape: env card + actions */}

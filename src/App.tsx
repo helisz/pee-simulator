@@ -19,6 +19,7 @@ export function App() {
 
   const hud = useGameStore((s) => s.hud);
   const records = useGameStore((s) => s.records);
+  const walletPoints = useGameStore((s) => s.walletPoints);
   const showLeaderboard = useGameStore((s) => s.showLeaderboard);
   const inputMode = useGameStore((s) => s.inputMode);
   const showInputModal = useGameStore((s) => s.showInputModal);
@@ -34,6 +35,7 @@ export function App() {
     const engine = new GameEngine({
       onHudUpdate: (snapshot) => useGameStore.getState().updateHud(snapshot),
       onRecordSave: (record) => useGameStore.getState().addRecord(record),
+      onPointsEarned: (delta) => useGameStore.getState().addWalletPoints(delta),
     });
     engineRef.current = engine;
     void engine.init(el);
@@ -54,6 +56,7 @@ export function App() {
       {/* Top HUD */}
       <HUD
         hud={hud}
+        walletPoints={walletPoints}
         inputMode={inputMode}
         onToggleMute={() => engineRef.current?.toggleMute()}
         onOpenLeaderboard={() => setShowLeaderboard(true)}
@@ -85,6 +88,7 @@ export function App() {
           seed={hud.seed}
           env={hud.env}
           bestScore={bestScore}
+          walletPoints={walletPoints}
           onStart={() => setShowGenderSelect(true)}
           onRandomize={() => {
             const next = generateLevel(hud.levelId);
@@ -120,6 +124,7 @@ export function App() {
       {(hud.phase === 'gameover' || hud.phase === 'cleared') && (
         <GameOverModal
           hud={hud}
+          walletPoints={walletPoints}
           onRetry={() => {
             setShowBriefing(false);
             engineRef.current?.retrySameLevel();
