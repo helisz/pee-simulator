@@ -108,7 +108,7 @@ export class GameEngine {
   // Player state (logical meters)
   private playerX = 1.15;
   private playerY = 0; // > 0 during Orbit Escape
-  private playerZ = 0;
+  private playerZ = 0.45;
   private playerPitchDeg = 22;
   private actualPitchDeg = 22;
   private playerYawDeg = 0;
@@ -566,7 +566,7 @@ export class GameEngine {
     this.gameOverInfo = null;
     this.playerX = 1.05;
     this.playerY = 0;
-    this.playerZ = 0;
+    this.playerZ = 0.45;
     this.orbitVelY = 0;
     this.slipSpin = 0;
     this.slipVx = 0;
@@ -897,7 +897,7 @@ export class GameEngine {
           volumeRatio: this.volumeRatio,
           age: env.age,
           playerPitchDeg: this.playerPitchDeg,
-          playerYawDeg: this.playerYawDeg,
+          playerYawDeg: this.playerYawDeg + this.getFacingYawDeg(),
           isMorningWood,
           isShivering,
           isGhostScared,
@@ -1899,7 +1899,7 @@ export class GameEngine {
           volumeRatio: this.volumeRatio,
           age: env.age,
           playerPitchDeg: this.playerPitchDeg + wobblePitch,
-          playerYawDeg: this.playerYawDeg,
+          playerYawDeg: this.playerYawDeg + this.getFacingYawDeg(),
           isMorningWood,
           isShivering: this.shiverActiveTimer > 0,
           hasBifurcation: env.traits.includes('BIFURCATION') || isOldLegend,
@@ -2387,6 +2387,11 @@ export class GameEngine {
 
   private getFlashlightPivotWorldPos(): { x: number; y: number; z: number } {
     return this.getArmRigWorld().wrist;
+  }
+
+  private getFacingYawDeg(): number {
+    const e = this.getEmitterWorldPos();
+    return (Math.atan2(WORLD.toiletCenterZ - e.z, WORLD.toiletCenterX - e.x) * 180) / Math.PI;
   }
 
   private getEmitterWorldPos(): { x: number; y: number; z: number } {
@@ -3058,7 +3063,7 @@ export class GameEngine {
           volumeRatio: this.volumeRatio,
           age: env.age,
           playerPitchDeg: this.playerPitchDeg + wobblePitch,
-          playerYawDeg: this.playerYawDeg,
+          playerYawDeg: this.playerYawDeg + this.getFacingYawDeg(),
           isMorningWood,
           isShivering: this.shiverActiveTimer > 0,
           hasBifurcation: env.traits.includes('BIFURCATION') || isOldLegend,
