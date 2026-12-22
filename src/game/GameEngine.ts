@@ -2081,10 +2081,8 @@ export class GameEngine {
       // Project each planet's normalized window rect through cover transform for ghost scare
       const winNorm =
         env.planet === 'Mars'
-          ? { x0: 0.098, y0: 0.178, x1: 0.388, y1: 0.49 }
-          : env.planet === 'Jupiter'
-          ? { x0: 0.0, y0: 0.205, x1: 0.374, y1: 0.545 }
-          : { x0: 0.09, y0: 0.198, x1: 0.366, y1: 0.476 };
+          ? { x0: 0.19, y0: 0.175, x1: 0.34, y1: 0.495 }
+          : { x0: 0.148, y0: 0.075, x1: 0.252, y1: 0.395 };
       const wx = drawX + winNorm.x0 * drawW;
       const wy = drawY + winNorm.y0 * drawH;
       const ww = (winNorm.x1 - winNorm.x0) * drawW;

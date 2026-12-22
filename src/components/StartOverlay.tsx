@@ -134,7 +134,7 @@ export function StartOverlay({
                   <ShoppingBag className="h-4 w-4" />
                   积分商店
                 </span>
-                <span className="border border-[#2B3A42]/30 bg-[#F4F1E6] px-1 py-0.5 text-[9px]">
+                <span className="border border-[#2B3A42]/30 bg-[#F4F1E6] px-1 py-0.5 text-xs">
                   即将到来
                 </span>
               </div>

@@ -84,7 +84,7 @@ export function GameOverModal({
             }`}
           >
             <div
-              className={`inline-flex items-center gap-1 border border-[#2B3A42] px-2 py-0.5 text-[10px] font-black tracking-widest uppercase ${
+              className={`inline-flex items-center gap-1 border border-[#2B3A42] px-2 py-0.5 text-xs font-black tracking-widest uppercase ${
                 isCleared ? 'bg-[#FFFDF7] text-[#2B3A42]' : 'bg-[#2B3A42] text-[#FFE800]'
               }`}
             >
@@ -114,7 +114,7 @@ export function GameOverModal({
             </h2>
 
             <p
-              className={`modal-landscape-hide-sub max-w-sm text-[11px] font-bold leading-snug sm:text-[13px] ${
+              className={`modal-landscape-hide-sub max-w-sm text-xs font-bold leading-snug sm:text-[13px] ${
                 isCleared ? 'text-[#2B3A42]' : 'text-[#FFFDF7]'
               }`}
             >
@@ -123,7 +123,7 @@ export function GameOverModal({
                 : info?.subtitle}
             </p>
             {!isCleared && (
-              <div className="mt-1 border border-[#2B3A42] bg-[#2B3A42] px-2.5 py-0.5 text-[10px] font-black text-[#FFE800] sm:text-[11px]">
+              <div className="mt-1 border border-[#2B3A42] bg-[#2B3A42] px-2.5 py-0.5 text-xs font-black text-[#FFE800] sm:text-xs">
                 评语：{taunt}
               </div>
             )}
@@ -142,7 +142,7 @@ export function GameOverModal({
               >
                 {displayRank}
               </div>
-              <div className="mt-0.5 text-[9px] font-bold text-[#435763] sm:text-[10px]">
+              <div className="mt-0.5 text-xs font-bold text-[#435763] sm:text-xs">
                 评级
               </div>
             </div>
@@ -150,7 +150,7 @@ export function GameOverModal({
               <div className="text-sm font-black leading-none tabular-nums sm:text-base">
                 {hud.score}
               </div>
-              <div className="mt-0.5 text-[9px] font-bold text-[#435763] sm:text-[10px]">
+              <div className="mt-0.5 text-xs font-bold text-[#435763] sm:text-xs">
                 得分
               </div>
             </div>
@@ -158,7 +158,7 @@ export function GameOverModal({
               <div className="text-sm font-black leading-none tabular-nums sm:text-base">
                 {hud.accuracy}%
               </div>
-              <div className="mt-0.5 text-[9px] font-bold text-[#435763] sm:text-[10px]">
+              <div className="mt-0.5 text-xs font-bold text-[#435763] sm:text-xs">
                 命中
               </div>
             </div>
@@ -166,7 +166,7 @@ export function GameOverModal({
               <div className="text-sm font-black leading-none tabular-nums sm:text-base">
                 x{hud.maxCombo}
               </div>
-              <div className="mt-0.5 text-[9px] font-bold text-[#435763] sm:text-[10px]">
+              <div className="mt-0.5 text-xs font-bold text-[#435763] sm:text-xs">
                 连击
               </div>
             </div>
@@ -174,7 +174,7 @@ export function GameOverModal({
               <div className="text-sm font-black leading-none tabular-nums sm:text-base">
                 {hud.cleanliness}%
               </div>
-              <div className="mt-0.5 text-[9px] font-bold text-[#435763] sm:text-[10px]">
+              <div className="mt-0.5 text-xs font-bold text-[#435763] sm:text-xs">
                 洁净
               </div>
             </div>
@@ -190,7 +190,7 @@ export function GameOverModal({
               </span>{' '}
               黄金积分
             </span>
-            <span className="border border-[#2B3A42]/40 bg-[#FFFDF7] px-1.5 py-0.5 text-[11px] tabular-nums text-[#435763]">
+            <span className="border border-[#2B3A42]/40 bg-[#FFFDF7] px-1.5 py-0.5 text-xs tabular-nums text-[#435763]">
               累计 {walletPoints}
             </span>
           </div>
@@ -199,7 +199,7 @@ export function GameOverModal({
           <button
             type="button"
             onClick={onOpenLeaderboard}
-            className="hidden items-center justify-center gap-1 py-0.5 text-[11px] font-bold text-[#435763] underline-offset-2 hover:text-[#2B3A42] hover:underline [@media(orientation:landscape)_and_(max-height:540px)]:flex"
+            className="hidden items-center justify-center gap-1 py-0.5 text-xs font-bold text-[#435763] underline-offset-2 hover:text-[#2B3A42] hover:underline [@media(orientation:landscape)_and_(max-height:540px)]:flex"
           >
             <Trophy className="h-3 w-3" />
             历史快照榜单（{hud.seed}）
@@ -236,11 +236,11 @@ export function GameOverModal({
           {hud.env.diseases.length > 0 && (
             <div className="border-2 border-[#2B3A42] bg-[#FFFDF7] p-2.5 text-left">
               <div className="mb-1.5 flex items-center justify-between gap-1 border-b border-[#2B3A42]/25 pb-1">
-                <span className="inline-flex items-center gap-1 text-[11px] font-black text-[#2B3A42]">
+                <span className="inline-flex items-center gap-1 text-xs font-black text-[#2B3A42]">
                   <Stethoscope className="h-3.5 w-3.5 text-[#087F5B]" />
                   本关健康科普（{hud.env.diseases.length} 项）
                 </span>
-                <span className="text-[9px] font-bold text-[#64748B]">
+                <span className="text-xs font-bold text-[#64748B]">
                   仅供参考 · 不适请就医
                 </span>
               </div>
@@ -250,7 +250,7 @@ export function GameOverModal({
                   return (
                     <div
                       key={dId}
-                      className="border border-[#2B3A42]/40 bg-[#F8F9FA] p-2 text-[11px]"
+                      className="border border-[#2B3A42]/40 bg-[#F8F9FA] p-2 text-xs"
                     >
                       <div
                         className="font-black leading-tight"

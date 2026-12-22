@@ -71,11 +71,11 @@ export function LeaderboardModal({
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5 text-sm font-black">
                           <span className="tabular-nums">{rec.highScore} 分</span>
-                          <span className="border border-[#2B3A42]/30 bg-[#FFFDF7] px-1.5 py-0.5 text-[10px] font-bold text-[#435763]">
+                          <span className="border border-[#2B3A42]/30 bg-[#FFFDF7] px-1.5 py-0.5 text-xs font-bold text-[#435763]">
                             {outcomeLabel}
                           </span>
                         </div>
-                        <div className="truncate text-[11px] font-semibold text-[#435763]">
+                        <div className="truncate text-xs font-semibold text-[#435763]">
                           {planet.name} · {rec.envSnapshot.temperature}°C · {rec.envSnapshot.age}岁 · 命中 {rec.accuracy}% · 种子 {rec.seed}
                         </div>
                       </div>

@@ -23,7 +23,7 @@ export function InputModeModal({
 
         {/* Left column on mobile landscape: badge + title + actions */}
         <div className="flex flex-col items-center gap-2.5">
-          <div className="inline-flex items-center gap-1.5 border-2 border-[#2B3A42] bg-[#FFD43B] px-2.5 py-0.5 text-[11px] font-black text-[#2B3A42]">
+          <div className="inline-flex items-center gap-1.5 border-2 border-[#2B3A42] bg-[#FFD43B] px-2.5 py-0.5 text-xs font-black text-[#2B3A42]">
             {isTouch ? (
               <Smartphone className="h-3.5 w-3.5" />
             ) : (
@@ -66,7 +66,7 @@ export function InputModeModal({
               <div className="text-xs font-black text-[#2B3A42] sm:text-sm">
                 {isTouch ? '左半屏任意位置拖动走位' : 'WASD / 方向键走位'}
               </div>
-              <div className="modal-landscape-hide-sub text-[11px] font-semibold text-[#435763]">
+              <div className="modal-landscape-hide-sub text-xs font-semibold text-[#435763]">
                 {isTouch
                   ? '准备阶段也可调距离，按住生成浮动摇杆'
                   : '准备阶段也可前后移动，寻找甜点距离'}
@@ -82,7 +82,7 @@ export function InputModeModal({
               <div className="text-xs font-black text-[#2B3A42] sm:text-sm">
                 {isTouch ? '右半屏上下拖动定角 / 压枪' : '右半屏按住鼠标上下拖动定角'}
               </div>
-              <div className="modal-landscape-hide-sub text-[11px] font-semibold text-[#435763]">
+              <div className="modal-landscape-hide-sub text-xs font-semibold text-[#435763]">
                 {isTouch
                   ? '手电筒随角度实时旋转，松手锁定'
                   : '不悬停跟随，按住上下拖才变，松手锁定'}
@@ -98,7 +98,7 @@ export function InputModeModal({
               <div className="text-xs font-black text-[#2B3A42] sm:text-sm">
                 {isTouch ? '点击左下角「开始发射」按钮' : '按空格键 / 点击「开始发射」'}
               </div>
-              <div className="modal-landscape-hide-sub text-[11px] font-semibold text-[#435763]">
+              <div className="modal-landscape-hide-sub text-xs font-semibold text-[#435763]">
                 排空前尽量多命中水面，冲刺 SSS 评级
               </div>
             </div>

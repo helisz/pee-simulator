@@ -23,9 +23,9 @@ export function IncidentMap({ incident }: IncidentMapProps) {
 
   return (
     <div className="flex flex-col gap-1.5">
-      <div className="flex items-center justify-between text-[11px] font-black text-[#435763]">
+      <div className="flex items-center justify-between text-xs font-black text-[#435763]">
         <span>事故现场俯视图</span>
-        <div className="flex items-center gap-2 text-[10px] font-semibold">
+        <div className="flex items-center gap-2 text-xs font-semibold">
           <span className="inline-flex items-center gap-1">
             <span className="inline-block h-2 w-2 rounded-full border border-[#2B3A42] bg-[#FFD43B]" />
             积水

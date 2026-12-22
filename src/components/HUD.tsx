@@ -100,11 +100,11 @@ export function HUD({ hud, onOpenPause }: HUDProps) {
             <span>
               {planet.name} ({planet.gravityG.toFixed(2)}g)
             </span>
-            <span className="hidden border border-[#2B3A42]/35 bg-[#F4F1E6] px-1.5 py-0.5 text-[10px] font-bold sm:inline">
+            <span className="hidden border border-[#2B3A42]/35 bg-[#F4F1E6] px-1.5 py-0.5 text-xs font-bold sm:inline">
               L{hud.levelId} · {hud.seed}
             </span>
           </div>
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-semibold text-[#435763] sm:gap-x-2.5 sm:text-xs">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs font-semibold text-[#435763] sm:gap-x-2.5 sm:text-xs">
             <span className="inline-flex items-center gap-0.5">
               <Thermometer className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
               {hud.env.temperature}°C
@@ -156,7 +156,7 @@ export function HUD({ hud, onOpenPause }: HUDProps) {
                 {hud.score}pts
               </span>
               {hud.combo > 0 && (
-                <span className="inline-flex items-center gap-0.5 text-[11px] font-black text-[#D97706]">
+                <span className="inline-flex items-center gap-0.5 text-xs font-black text-[#D97706]">
                   <Sparkles className="h-3 w-3" />
                   x{hud.combo}
                 </span>
@@ -268,7 +268,7 @@ export function HUD({ hud, onOpenPause }: HUDProps) {
               {hud.score}pts
             </span>
             {hud.combo > 0 && (
-              <span className="inline-flex items-center gap-0.5 text-[10px] font-black text-[#D97706]">
+              <span className="inline-flex items-center gap-0.5 text-xs font-black text-[#D97706]">
                 <Sparkles className="h-3 w-3" />
                 x{hud.combo}
               </span>
@@ -350,7 +350,7 @@ export function HUD({ hud, onOpenPause }: HUDProps) {
             .map((trait) => (
               <span
                 key={trait}
-                className="border-2 border-[#2B3A42] bg-[#FFFDF7] px-2 py-0.5 text-[11px] font-bold shadow-[2px_2px_0_rgba(43,58,66,0.18)]"
+                className="border-2 border-[#2B3A42] bg-[#FFFDF7] px-2 py-0.5 text-xs font-bold shadow-[2px_2px_0_rgba(43,58,66,0.18)]"
                 style={{ color: TRAIT_META[trait].color }}
               >
                 {TRAIT_META[trait].short}
@@ -362,7 +362,7 @@ export function HUD({ hud, onOpenPause }: HUDProps) {
             return (
               <span
                 key={dId}
-                className="inline-flex items-center gap-1 border-2 border-[#2B3A42] bg-[#FFF5F5] px-2 py-0.5 text-[11px] font-black shadow-[2px_2px_0_rgba(43,58,66,0.18)]"
+                className="inline-flex items-center gap-1 border-2 border-[#2B3A42] bg-[#FFF5F5] px-2 py-0.5 text-xs font-black shadow-[2px_2px_0_rgba(43,58,66,0.18)]"
                 style={{ color: dMeta.color }}
               >
                 <Stethoscope className="h-3 w-3 shrink-0" />
@@ -372,34 +372,34 @@ export function HUD({ hud, onOpenPause }: HUDProps) {
           })}
 
           {hud.isFreezingEnv && (
-            <span className="inline-flex items-center gap-1 border-2 border-[#2B3A42] bg-[#D0EBFF] px-2 py-0.5 text-[11px] font-black text-[#1864AB]">
+            <span className="inline-flex items-center gap-1 border-2 border-[#2B3A42] bg-[#D0EBFF] px-2 py-0.5 text-xs font-black text-[#1864AB]">
               <Snowflake className="h-3 w-3" />
               极寒结冰
             </span>
           )}
 
           {hud.isShivering && (
-            <span className="animate-alert-shake inline-flex items-center gap-1 border-2 border-[#2B3A42] bg-[#74C0FC] px-2 py-0.5 text-[11px] font-black text-[#2B3A42]">
+            <span className="animate-alert-shake inline-flex items-center gap-1 border-2 border-[#2B3A42] bg-[#74C0FC] px-2 py-0.5 text-xs font-black text-[#2B3A42]">
               打颤中!
             </span>
           )}
 
           {hud.isGhostScare && (
-            <span className="animate-alert-shake inline-flex items-center gap-1 border-2 border-[#2B3A42] bg-[#2B3A42] px-2.5 py-0.5 text-[11px] font-black text-[#FFE800]">
+            <span className="animate-alert-shake inline-flex items-center gap-1 border-2 border-[#2B3A42] bg-[#2B3A42] px-2.5 py-0.5 text-xs font-black text-[#FFE800]">
               <Ghost className="h-3.5 w-3.5" />
               窗外有鬼!
             </span>
           )}
 
           {hud.ceilingWarnRatio > 0.25 && (
-            <span className="animate-alert-shake inline-flex items-center gap-1 border-2 border-[#2B3A42] bg-[#FFE800] px-2 py-0.5 text-[11px] font-black text-[#2B3A42]">
+            <span className="animate-alert-shake inline-flex items-center gap-1 border-2 border-[#2B3A42] bg-[#FFE800] px-2 py-0.5 text-xs font-black text-[#2B3A42]">
               <Zap className="h-3 w-3 text-[#FF5E3A]" />
               漏电预警
             </span>
           )}
 
           {hud.orbitHeight > 0.15 && (
-            <span className="border-2 border-[#2B3A42] bg-[#2B3A42] px-2 py-0.5 text-[11px] font-black text-[#FFE800]">
+            <span className="border-2 border-[#2B3A42] bg-[#2B3A42] px-2 py-0.5 text-xs font-black text-[#FFE800]">
               失重 +{hud.orbitHeight}m
             </span>
           )}
@@ -460,7 +460,7 @@ export function HUD({ hud, onOpenPause }: HUDProps) {
                   />
                 </div>
                 <div
-                  className="mt-0.5 text-[11px] font-black"
+                  className="mt-0.5 text-xs font-black"
                   style={{
                     color: meta.color,
                     WebkitTextStroke: '0.6px #2B3A42',

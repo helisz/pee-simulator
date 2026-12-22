@@ -157,27 +157,31 @@ export function LevelBriefingModal({
   const detailMeta = detailDiseaseId ? DISEASE_CATALOG[detailDiseaseId] : null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#E4F1EC] p-2.5 sm:p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#E4F1EC] p-3 sm:p-4">
+      {/* Top-Left Screen Back Button (outside centered card) */}
+      <button
+        id="btn-briefing-back"
+        type="button"
+        onClick={onBack}
+        className="btn-secondary fixed left-3 top-3 z-[60] inline-flex items-center gap-1.5 px-3 py-2 text-xs font-black sm:left-5 sm:top-5 sm:text-sm"
+      >
+        <ArrowLeft className="h-4 w-4" />
+        上一步
+      </button>
+
       <div
-        className={`paper-sheet modal-sheet-fit flex w-full flex-col gap-3 p-4 sm:p-5 ${
+        className={`paper-sheet modal-sheet-fit flex w-full flex-col gap-4 p-5 sm:p-6 ${
           needsDiseasePick ? 'max-w-xl' : 'max-w-md'
         }`}
       >
         <PaperPins size="md" color="#FF5E3A" />
 
-        {/* Clean Top Bar: ONLY Back button (left) + Level badge (center/right) */}
-        <div className="relative flex items-center justify-between gap-2">
-          <button
-            id="btn-briefing-back"
-            type="button"
-            onClick={onBack}
-            className="btn-secondary inline-flex items-center gap-1 px-2.5 py-1 text-xs font-black"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            上一步
-          </button>
-
-          <div className="inline-flex items-center gap-1.5 border-2 border-[#2B3A42] bg-[#FFE800] px-2.5 py-0.5 text-xs font-black text-[#2B3A42]">
+        {/* Clean Top Badge */}
+        <div className="flex items-center justify-between gap-3">
+          <div className="text-base font-black tracking-tight text-[#2B3A42] sm:text-lg">
+            挑战准备
+          </div>
+          <div className="inline-flex items-center gap-1.5 border-2 border-[#2B3A42] bg-[#FFE800] px-3 py-1 text-xs font-black text-[#2B3A42]">
             LEVEL {levelId} · {seed}
           </div>
         </div>
@@ -189,7 +193,7 @@ export function LevelBriefingModal({
             alt={planet.name}
             className="h-28 w-full object-cover sm:h-36 [@media(orientation:landscape)_and_(max-height:540px)]:h-24"
           />
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between bg-gradient-to-t from-[#2B3A42]/80 via-[#2B3A42]/35 to-transparent px-3 pb-2 pt-6">
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between bg-gradient-to-t from-[#2B3A42]/80 via-[#2B3A42]/35 to-transparent px-3 pb-2.5 pt-6">
             <span className="text-lg font-black tracking-tight text-white sm:text-xl">
               {planet.name}基地
             </span>
@@ -198,9 +202,9 @@ export function LevelBriefingModal({
                 id="btn-randomize-env"
                 type="button"
                 onClick={onRandomize}
-                className="pointer-events-auto inline-flex items-center gap-1 border-2 border-[#2B3A42] bg-[#FFFDF7] px-2 py-0.5 text-[11px] font-black text-[#2B3A42] hover:bg-[#FFD43B]"
+                className="pointer-events-auto inline-flex items-center gap-1.5 border-2 border-[#2B3A42] bg-[#FFFDF7] px-2.5 py-1 text-xs font-black text-[#2B3A42] hover:bg-[#FFD43B]"
               >
-                <Shuffle className="h-3 w-3" />
+                <Shuffle className="h-3.5 w-3.5" />
                 换个地图
               </button>
             )}
@@ -208,16 +212,16 @@ export function LevelBriefingModal({
         </div>
 
         {/* 4-Column Big Colored Icon-on-Top / Value-Below Stats Row */}
-        <div className="grid grid-cols-4 gap-2 text-center">
-          <div className="flex flex-col items-center gap-1 border-2 border-[#2B3A42] bg-[#FFF4E6] py-2">
+        <div className="grid grid-cols-4 gap-3 text-center">
+          <div className="flex flex-col items-center gap-1.5 border-2 border-[#2B3A42] bg-[#FFF4E6] py-2.5">
             <Gauge className="h-6 w-6 stroke-[2.5] text-[#E8590C] sm:h-7 sm:w-7" />
             <span className="text-xs font-black tabular-nums text-[#2B3A42] sm:text-sm">
               {planet.gravityG.toFixed(2)}g
             </span>
-            <span className="text-[10px] font-bold text-[#64748B]">重力</span>
+            <span className="text-xs font-bold text-[#64748B]">重力</span>
           </div>
 
-          <div className="flex flex-col items-center gap-1 border-2 border-[#2B3A42] bg-[#E7F5FF] py-2">
+          <div className="flex flex-col items-center gap-1.5 border-2 border-[#2B3A42] bg-[#E7F5FF] py-2.5">
             <Thermometer
               className={`h-6 w-6 stroke-[2.5] sm:h-7 sm:w-7 ${
                 env.temperature <= 0 ? 'text-[#1864AB]' : 'text-[#F03E3E]'
@@ -226,64 +230,64 @@ export function LevelBriefingModal({
             <span className="text-xs font-black tabular-nums text-[#2B3A42] sm:text-sm">
               {env.temperature}°C
             </span>
-            <span className="text-[10px] font-bold text-[#64748B]">温度</span>
+            <span className="text-xs font-bold text-[#64748B]">温度</span>
           </div>
 
-          <div className="flex flex-col items-center gap-1 border-2 border-[#2B3A42] bg-[#E6FCF5] py-2">
+          <div className="flex flex-col items-center gap-1.5 border-2 border-[#2B3A42] bg-[#E6FCF5] py-2.5">
             <Wind className="h-6 w-6 stroke-[2.5] text-[#0CA678] sm:h-7 sm:w-7" />
             <span className="text-xs font-black tabular-nums text-[#2B3A42] sm:text-sm">
               {env.windSpeed >= 0 ? '→' : '←'} {Math.abs(env.windSpeed)}m/s
             </span>
-            <span className="text-[10px] font-bold text-[#64748B]">风速</span>
+            <span className="text-xs font-bold text-[#64748B]">风速</span>
           </div>
 
-          <div className="flex flex-col items-center gap-1 border-2 border-[#2B3A42] bg-[#F3F0FF] py-2">
+          <div className="flex flex-col items-center gap-1.5 border-2 border-[#2B3A42] bg-[#F3F0FF] py-2.5">
             <User className="h-6 w-6 stroke-[2.5] text-[#7048E8] sm:h-7 sm:w-7" />
             <span className="text-xs font-black tabular-nums text-[#2B3A42] sm:text-sm">
               {env.age}岁
             </span>
-            <span className="text-[10px] font-bold text-[#64748B]">年龄</span>
+            <span className="text-xs font-bold text-[#64748B]">年龄</span>
           </div>
         </div>
 
         {/* System Random Effects & L2+ Disease 3-Pick-1 */}
         <div
-          className={`grid gap-2.5 ${
+          className={`grid gap-3 ${
             needsDiseasePick ? 'sm:grid-cols-2' : 'grid-cols-1'
           }`}
         >
-          <div className="flex flex-col gap-1.5">
-            <div className="text-[11px] font-black uppercase tracking-widest text-[#64748B]">
+          <div className="flex flex-col gap-2">
+            <div className="text-xs font-black tracking-wide text-[#64748B]">
               额外系统与负面 ({effects.length})
             </div>
 
             {effects.length === 0 ? (
-              <div className="border-2 border-[#2B3A42] bg-[#D3F9D8] px-3 py-2.5 text-center text-xs font-black text-[#2B3A42]">
+              <div className="border-2 border-[#2B3A42] bg-[#D3F9D8] px-3 py-3 text-center text-xs font-black text-[#2B3A42]">
                 无额外负面效果，轻松热身！
               </div>
             ) : (
-              <div className="flex max-h-40 flex-col gap-1.5 overflow-y-auto pr-0.5">
+              <div className="flex max-h-44 flex-col gap-2 overflow-y-auto pr-0.5">
                 {effects.map((eff) => (
                   <div
                     key={eff.id}
-                    className="flex items-start gap-2 border-2 border-[#2B3A42] bg-[#FFFDF7] px-2.5 py-1.5 shadow-[2px_2px_0_rgba(43,58,66,0.16)]"
+                    className="flex items-start gap-2.5 border-2 border-[#2B3A42] bg-[#FFFDF7] p-2.5 shadow-[2px_2px_0_rgba(43,58,66,0.16)]"
                   >
                     <span
                       className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center border border-[#2B3A42] text-white"
                       style={{ backgroundColor: eff.color }}
                     >
                       {eff.kind === 'ice' ? (
-                        <Snowflake className="h-3 w-3" />
+                        <Snowflake className="h-3.5 w-3.5" />
                       ) : eff.kind === 'wind' ? (
-                        <Wind className="h-3 w-3" />
+                        <Wind className="h-3.5 w-3.5" />
                       ) : eff.kind === 'disease' ? (
-                        <Stethoscope className="h-3 w-3" />
+                        <Stethoscope className="h-3.5 w-3.5" />
                       ) : (
-                        <AlertTriangle className="h-3 w-3" />
+                        <AlertTriangle className="h-3.5 w-3.5" />
                       )}
                     </span>
-                    <div className="min-w-0 flex-1 text-left">
-                      <div className="flex items-center justify-between gap-1">
+                    <div className="flex min-w-0 flex-1 flex-col gap-1 text-left">
+                      <div className="flex items-center justify-between gap-2">
                         <span
                           className="text-xs font-black leading-tight"
                           style={{ color: eff.color }}
@@ -294,14 +298,14 @@ export function LevelBriefingModal({
                           <button
                             type="button"
                             onClick={() => setDetailDiseaseId(eff.diseaseId!)}
-                            className="inline-flex shrink-0 items-center gap-0.5 border border-[#2B3A42] bg-[#F4F1E6] px-1.5 py-0.5 text-[10px] font-black text-[#2B3A42] hover:bg-[#FFD43B]"
+                            className="inline-flex shrink-0 items-center gap-1 border border-[#2B3A42] bg-[#F4F1E6] px-2 py-0.5 text-xs font-black text-[#2B3A42] hover:bg-[#FFD43B]"
                           >
-                            <Info className="h-2.5 w-2.5" />
+                            <Info className="h-3 w-3" />
                             查看细节
                           </button>
                         )}
                       </div>
-                      <div className="mt-0.5 text-[11px] font-semibold leading-snug text-[#435763]">
+                      <div className="text-xs font-semibold leading-snug text-[#435763]">
                         {eff.desc}
                       </div>
                     </div>
@@ -312,18 +316,18 @@ export function LevelBriefingModal({
           </div>
 
           {needsDiseasePick && (
-            <div className="flex flex-col gap-1.5">
-              <div className="flex items-center justify-between gap-1">
-                <span className="inline-flex items-center gap-1 text-[11px] font-black text-[#C92A2A]">
-                  <Stethoscope className="h-3.5 w-3.5" />
+            <div className="flex flex-col gap-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1 text-xs font-black text-[#C92A2A]">
+                  <Stethoscope className="h-4 w-4" />
                   负面三选一（必选）
                 </span>
-                <span className="text-[10px] font-bold text-[#64748B]">
+                <span className="text-xs font-bold text-[#64748B]">
                   {env.selectedDisease ? '已选 ✓' : '点卡片选'}
                 </span>
               </div>
 
-              <div className="flex max-h-48 flex-col gap-1.5 overflow-y-auto pr-0.5">
+              <div className="flex max-h-48 flex-col gap-2 overflow-y-auto pr-0.5">
                 {env.diseaseChoices.map((dId, idx) => {
                   const meta = DISEASE_CATALOG[dId];
                   const isSelected = env.selectedDisease === dId;
@@ -340,16 +344,16 @@ export function LevelBriefingModal({
                           onSelectDisease(dId);
                         }
                       }}
-                      className={`cursor-pointer border-2 px-2.5 py-1.5 text-left transition ${
+                      className={`flex cursor-pointer flex-col gap-1.5 border-2 p-2.5 text-left transition ${
                         isSelected
                           ? 'border-[#2B3A42] bg-[#FFF3BF] shadow-[2px_2px_0_#2B3A42]'
                           : 'border-[#2B3A42]/65 bg-[#FFFDF7] hover:border-[#2B3A42] hover:bg-[#F4F1E6]'
                       }`}
                     >
-                      <div className="flex items-start justify-between gap-1.5">
-                        <div className="flex flex-wrap items-center gap-1">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-1.5">
                           <span
-                            className={`inline-flex h-4 w-4 shrink-0 items-center justify-center border border-[#2B3A42] text-[10px] font-black ${
+                            className={`inline-flex h-5 w-5 shrink-0 items-center justify-center border border-[#2B3A42] text-xs font-black ${
                               isSelected
                                 ? 'bg-[#2B3A42] text-[#FFE800]'
                                 : 'bg-white text-[#2B3A42]'
@@ -372,14 +376,14 @@ export function LevelBriefingModal({
                             e.stopPropagation();
                             setDetailDiseaseId(dId);
                           }}
-                          className="inline-flex shrink-0 items-center gap-0.5 border border-[#2B3A42] bg-[#FFFDF7] px-1.5 py-0.5 text-[10px] font-black text-[#2B3A42] hover:bg-[#FFD43B]"
+                          className="inline-flex shrink-0 items-center gap-1 border border-[#2B3A42] bg-[#FFFDF7] px-2 py-0.5 text-xs font-black text-[#2B3A42] hover:bg-[#FFD43B]"
                         >
-                          <Info className="h-2.5 w-2.5" />
+                          <Info className="h-3 w-3" />
                           查看细节
                         </button>
                       </div>
 
-                      <div className="mt-0.5 pl-5 text-[10px] font-bold leading-snug text-[#435763]">
+                      <div className="pl-6 text-xs font-semibold leading-snug text-[#435763]">
                         {meta.effectDesc}
                       </div>
                     </div>
@@ -395,7 +399,7 @@ export function LevelBriefingModal({
           type="button"
           disabled={!canConfirm}
           onClick={onConfirm}
-          className={`btn-primary flex w-full items-center justify-center gap-1.5 py-3 text-sm font-black sm:text-base ${
+          className={`btn-primary flex w-full items-center justify-center gap-2 py-3 text-sm font-black sm:text-base ${
             !canConfirm ? 'cursor-not-allowed opacity-50' : ''
           }`}
         >
@@ -407,23 +411,23 @@ export function LevelBriefingModal({
       {/* Disease Health Education Detail Sub-Modal */}
       {detailMeta && (
         <div
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-[#2B3A42]/60 p-3"
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-[#2B3A42]/60 p-4"
           onClick={() => setDetailDiseaseId(null)}
         >
           <div
-            className="paper-sheet modal-sheet-fit relative w-full max-w-md p-4 sm:p-5"
+            className="paper-sheet modal-sheet-fit relative flex w-full max-w-md flex-col gap-4 p-5 sm:p-6"
             onClick={(e) => e.stopPropagation()}
           >
             <PaperPins size="sm" color={detailMeta.color} />
 
-            <div className="flex items-start justify-between gap-2 border-b-2 border-[#2B3A42] pb-2">
-              <div>
-                <div className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-widest text-[#64748B]">
+            <div className="flex items-start justify-between gap-3 border-b-2 border-[#2B3A42] pb-3">
+              <div className="flex flex-col gap-1">
+                <div className="inline-flex items-center gap-1 text-xs font-black tracking-wide text-[#64748B]">
                   <Stethoscope className="h-3.5 w-3.5" />
                   健康科普详情
                 </div>
                 <h3
-                  className="mt-0.5 text-base font-black sm:text-lg"
+                  className="text-base font-black sm:text-lg"
                   style={{ color: detailMeta.color }}
                 >
                   {detailMeta.name}
@@ -434,35 +438,35 @@ export function LevelBriefingModal({
                 type="button"
                 onClick={() => setDetailDiseaseId(null)}
                 aria-label="关闭详情"
-                className="border-2 border-[#2B3A42] bg-[#F4F1E6] p-1 hover:bg-[#FFD43B]"
+                className="border-2 border-[#2B3A42] bg-[#F4F1E6] p-1.5 hover:bg-[#FFD43B]"
               >
                 <X className="h-4 w-4 text-[#2B3A42]" />
               </button>
             </div>
 
-            <div className="mt-3 flex flex-col gap-2.5 text-left text-xs">
-              <div className="border-2 border-[#2B3A42] bg-[#FFF9DB] p-2.5">
+            <div className="flex flex-col gap-3 text-left text-xs">
+              <div className="flex flex-col gap-1 border-2 border-[#2B3A42] bg-[#FFF9DB] p-3">
                 <div className="font-black text-[#2B3A42]">🎮 游戏内负面特效</div>
-                <p className="mt-1 font-semibold leading-relaxed text-[#435763]">
+                <p className="font-semibold leading-relaxed text-[#435763]">
                   {detailMeta.effectDesc}
                 </p>
               </div>
 
-              <div className="border-2 border-[#2B3A42] bg-[#FFFDF7] p-2.5">
+              <div className="flex flex-col gap-1 border-2 border-[#2B3A42] bg-[#FFFDF7] p-3">
                 <div className="font-black text-[#C92A2A]">🩺 典型特征</div>
-                <p className="mt-1 font-semibold leading-relaxed text-[#2B3A42]">
+                <p className="font-semibold leading-relaxed text-[#2B3A42]">
                   {detailMeta.symptoms}
                 </p>
               </div>
 
-              <div className="border-2 border-[#2B3A42] bg-[#E6FCF5] p-2.5">
+              <div className="flex flex-col gap-1 border-2 border-[#2B3A42] bg-[#E6FCF5] p-3">
                 <div className="font-black text-[#087F5B]">💊 建议治疗方式</div>
-                <p className="mt-1 font-semibold leading-relaxed text-[#2B3A42]">
+                <p className="font-semibold leading-relaxed text-[#2B3A42]">
                   {detailMeta.treatment}
                 </p>
               </div>
 
-              <p className="text-[10px] font-semibold text-[#64748B]">
+              <p className="text-xs font-semibold leading-snug text-[#64748B]">
                 * 以上内容仅供健康科普参考，如有排尿异常或身体不适，请及时前往正规医院泌尿外科就诊。
               </p>
             </div>
@@ -470,7 +474,7 @@ export function LevelBriefingModal({
             <button
               type="button"
               onClick={() => setDetailDiseaseId(null)}
-              className="btn-secondary mt-3 w-full py-2 text-xs font-black"
+              className="btn-secondary w-full py-2.5 text-xs font-black sm:text-sm"
             >
               知道了
             </button>
