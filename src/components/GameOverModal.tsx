@@ -72,8 +72,8 @@ export function GameOverModal({
   const taunt = tauntPool[(hud.score + hud.hitsMiss) % tauntPool.length];
 
   return (
-    <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#2B3A42]/50 p-2.5 backdrop-blur-[2px] sm:p-4">
-      <div className="paper-sheet modal-sheet-fit modal-landscape-grid flex w-full max-w-lg flex-col gap-3 p-4 sm:gap-4 sm:p-6">
+    <div className="fixed inset-0 z-30 flex items-start justify-center overflow-y-auto overscroll-contain bg-[#2B3A42]/50 p-2.5 backdrop-blur-[2px] sm:p-4">
+      <div className="my-auto shrink-0 paper-sheet modal-sheet-fit modal-landscape-grid flex w-full max-w-lg flex-col gap-3 p-4 sm:gap-4 sm:p-6">
         <PaperPins size="md" color={isCleared ? '#FFD43B' : '#FF5E3A'} />
 
         {/* Left column on mobile landscape: Poster header + stats + actions */}

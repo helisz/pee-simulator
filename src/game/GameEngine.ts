@@ -106,7 +106,7 @@ export class GameEngine {
   private gameOverInfo: GameOverInfo | null = null;
 
   // Player state (logical meters)
-  private playerX = 1.15;
+  private playerX = 0.82;
   private playerY = 0; // > 0 during Orbit Escape
   private playerZ = 0.45;
   private playerPitchDeg = 22;
@@ -564,7 +564,7 @@ export class GameEngine {
 
     this.gameOverReason = null;
     this.gameOverInfo = null;
-    this.playerX = 1.05;
+    this.playerX = 0.82;
     this.playerY = 0;
     this.playerZ = 0.45;
     this.orbitVelY = 0;
@@ -2285,8 +2285,8 @@ export class GameEngine {
     status: 'optimal' | 'too_close' | 'too_far';
     wobbleFactor: number;
   } {
-    const sweetMinX = 0.98;
-    const sweetMaxX = 1.56;
+    const sweetMinX = 0.74;
+    const sweetMaxX = 1.22;
     if (this.playerX < sweetMinX) {
       const err = Math.min(1, (sweetMinX - this.playerX) / 0.55);
       return { status: 'too_far', wobbleFactor: 0.9 + err * 1.65 };
