@@ -7,7 +7,7 @@ export type TraitId =
   | 'STRONG_WIND'
   | 'SEAT_DOWN';
 
-export type StyleRank = 'NONE' | 'C' | 'B' | 'A' | 'S' | 'SS' | 'SSS';
+export type StyleRank = 'NONE' | 'F' | 'C' | 'B' | 'A' | 'S' | 'SS' | 'SSS';
 
 export type InputMode = 'keyboard' | 'touch';
 

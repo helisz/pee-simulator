@@ -9,7 +9,6 @@ import {
   AlertTriangle,
   Zap,
   Snowflake,
-  Clock,
   Keyboard,
   Smartphone,
   Github,
@@ -65,7 +64,6 @@ export function HUD({
 
   const planet = PLANETS[hud.env.planet];
   const volumePct = Math.max(0, Math.min(100, hud.volumeRatio * 100));
-  const timeLeft = Math.max(0, hud.timeLimitSec - hud.elapsedSec);
   const isDraining = hud.phase === 'playing' && hud.volumeRatio > 0;
 
   const liquidGradient =
@@ -104,14 +102,6 @@ export function HUD({
               {hud.env.windSpeed >= 0 ? '→' : '←'} {Math.abs(hud.env.windSpeed)}m/s
             </span>
             <span>{hud.env.age}岁</span>
-            <span
-              className={`inline-flex items-center gap-0.5 tabular-nums ${
-                timeLeft < 8 ? 'font-black text-[#FF5E3A]' : ''
-              }`}
-            >
-              <Clock className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
-              {Math.ceil(timeLeft)}s
-            </span>
           </div>
         </div>
 

@@ -131,6 +131,9 @@ export class GameEngine {
   private maxCombo = 0;
   private styleMeter = 0;
   private maxStyleMeter = 0;
+  private hitThisStep = false;
+  private missThisStep = false;
+  private missDropTimer = 0;
   private cleanliness = 100;
   private ceilingHits = 0;
   private hitsPerfect = 0;
@@ -494,6 +497,9 @@ export class GameEngine {
     this.maxCombo = 0;
     this.styleMeter = 0;
     this.maxStyleMeter = 0;
+    this.hitThisStep = false;
+    this.missThisStep = false;
+    this.missDropTimer = 0;
     this.cleanliness = 100;
     this.ceilingHits = 0;
     this.hitsPerfect = 0;
@@ -632,12 +638,6 @@ export class GameEngine {
 
     this.elapsedSec += dt;
     this.styleMeter = Math.max(0, this.styleMeter - GAME_CONFIG.styleDecayPerSec * dt);
-
-    // 1. Stall Timeout check
-    if (this.elapsedSec >= WORLD.timeLimitSec) {
-      this.triggerGameOver('STALL_TIMEOUT');
-      return;
-    }
 
     // 2. Player movement (WASD + virtual joystick)
     let moveX = this.joyMoveX;
@@ -808,7 +808,20 @@ export class GameEngine {
     // 7. Step physics & anti-tunneling segment-plane collisions
     stepPhysics(this.pool, dt, env.gravity, env.windSpeed);
     stepSplashes(this.splashes, dt, env.gravity);
+    this.hitThisStep = false;
+    this.missThisStep = false;
     this.resolveCollisions();
+
+    // Time-based DMC rank drop: while missing out of bounds (no hit in step), drop 1 tier every 0.3s
+    if (this.hitThisStep) {
+      this.missDropTimer = 0;
+    } else if (this.missThisStep) {
+      this.missDropTimer += dt;
+      while (this.missDropTimer >= 0.3) {
+        this.missDropTimer -= 0.3;
+        this.dropStyleRankOneTier();
+      }
+    }
 
     // 8. Dynamic ice freezing evolution & slip detection (GDD L225)
     if (isFreezing) {
@@ -1022,6 +1035,33 @@ export class GameEngine {
     return 'NONE';
   }
 
+  private dropStyleRankOneTier(): void {
+    if (this.styleMeter >= 500) {
+      this.styleMeter = 450;
+    } else if (this.styleMeter >= 400) {
+      this.styleMeter = 350;
+    } else if (this.styleMeter >= 300) {
+      this.styleMeter = 250;
+    } else if (this.styleMeter >= 200) {
+      this.styleMeter = 150;
+    } else if (this.styleMeter >= 100) {
+      this.styleMeter = 50;
+    } else {
+      this.styleMeter = 0;
+    }
+  }
+
+  private getFinalRankByAccuracy(accuracy: number, total: number): StyleRank {
+    if (this.phase === 'gameover') return 'F';
+    if (total === 0) return 'NONE';
+    if (accuracy >= 97) return 'SSS';
+    if (accuracy >= 93) return 'SS';
+    if (accuracy >= 86) return 'S';
+    if (accuracy >= 76) return 'A';
+    if (accuracy >= 64) return 'B';
+    return 'C';
+  }
+
   private addStyle(delta: number): void {
     this.styleMeter = Math.max(0, Math.min(599.9, this.styleMeter + delta));
     if (this.styleMeter > this.maxStyleMeter) {
@@ -1031,6 +1071,7 @@ export class GameEngine {
 
   private handleWaterHit(x: number, y: number, z: number, isMain = true): void {
     this.hitsPerfect++;
+    this.hitThisStep = true;
     if (isMain) this.collectedVolume += 1.0;
     this.combo++;
     if (this.combo > this.maxCombo) this.maxCombo = this.combo;
@@ -1047,6 +1088,7 @@ export class GameEngine {
 
   private handleInnerWallHit(x: number, y: number, z: number, isMain = true): void {
     this.hitsGood++;
+    this.hitThisStep = true;
     if (isMain) this.collectedVolume += 0.85;
     this.addStyle(GAME_CONFIG.styleGainInnerWall);
     this.score += 50;
@@ -1064,8 +1106,8 @@ export class GameEngine {
 
   private handleLidHit(x: number, y: number, z: number): void {
     this.hitsMiss++;
+    this.missThisStep = true;
     this.combo = 0;
-    this.addStyle(-GAME_CONFIG.styleLossMiss);
     this.cleanliness = Math.max(
       0,
       this.cleanliness - WORLD.cleanlinessLossRim * this.getCleanLossFactor()
@@ -1097,8 +1139,8 @@ export class GameEngine {
 
   private handleWallHit(x: number, y: number, z: number): void {
     this.hitsMiss++;
+    this.missThisStep = true;
     this.combo = 0;
-    this.addStyle(-GAME_CONFIG.styleLossMiss);
     this.cleanliness = Math.max(
       0,
       this.cleanliness - WORLD.cleanlinessLossCeiling * 0.7 * this.getCleanLossFactor()
@@ -1130,8 +1172,8 @@ export class GameEngine {
 
   private handleRimHit(x: number, y: number, z: number): void {
     this.hitsMiss++;
+    this.missThisStep = true;
     this.combo = 0;
-    this.addStyle(-GAME_CONFIG.styleLossMiss);
     this.cleanliness = Math.max(
       0,
       this.cleanliness - WORLD.cleanlinessLossRim * this.getCleanLossFactor()
@@ -1153,8 +1195,8 @@ export class GameEngine {
 
   private handleFloorHit(x: number, z: number): void {
     this.hitsMiss++;
+    this.missThisStep = true;
     this.combo = 0;
-    this.addStyle(-GAME_CONFIG.styleLossMiss);
     this.cleanliness = Math.max(
       0,
       this.cleanliness - WORLD.cleanlinessLossFloor * this.getCleanLossFactor()
@@ -1185,8 +1227,8 @@ export class GameEngine {
 
   private handleCeilingHit(x: number, y: number, z: number, spark: boolean): void {
     this.hitsMiss++;
+    this.missThisStep = true;
     this.combo = 0;
-    this.addStyle(-GAME_CONFIG.styleLossMiss * 1.2);
     this.ceilingHits++;
     this.cleanliness = Math.max(
       0,
@@ -1387,7 +1429,10 @@ export class GameEngine {
       maxCombo: this.maxCombo,
       styleMeter: Math.round(this.styleMeter),
       styleRank: this.getStyleRank(this.styleMeter),
-      maxStyleRank: this.getStyleRank(this.maxStyleMeter),
+      maxStyleRank:
+        this.phase === 'cleared' || this.phase === 'gameover'
+          ? this.getFinalRankByAccuracy(accuracy, total)
+          : this.getStyleRank(this.maxStyleMeter),
       cleanliness: Math.round(this.cleanliness),
       elapsedSec: this.elapsedSec,
       timeLimitSec: WORLD.timeLimitSec,

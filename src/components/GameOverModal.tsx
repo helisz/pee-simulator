@@ -10,6 +10,29 @@ interface GameOverModalProps {
   onOpenLeaderboard: () => void;
 }
 
+const FAIL_TAUNTS: Record<string, string[]> = {
+  SLIP_AND_FALL: [
+    '这波花式滑冰我给满分，马桶给零分。',
+    '连自己的地盘都站不稳，建议坐着尿。',
+  ],
+  FLOOD_ALERT: [
+    '这准头，人体描边大师本师了。',
+    '保洁阿姨看了连夜提桶跑路。',
+    '马桶就在那儿没动过，你到底在瞄哪？',
+  ],
+  CEILING_BREACH: [
+    '天花板惹你了？这是防空演练吗？',
+    '电工师傅：这辈子没见过这么离谱的短路。',
+  ],
+  ORBIT_ESCAPE: [
+    '好家伙，物理老师看了都得沉默。',
+  ],
+  DEFAULT: [
+    'F 级选手，建议重修小学物理和抛物线。',
+    '就这？马桶都快睡着了。',
+  ],
+};
+
 export function GameOverModal({
   hud,
   onRetry,
@@ -18,6 +41,14 @@ export function GameOverModal({
 }: GameOverModalProps) {
   const isCleared = hud.phase === 'cleared';
   const info = hud.gameOver;
+  const displayRank = isCleared
+    ? hud.maxStyleRank === 'NONE'
+      ? '-'
+      : hud.maxStyleRank
+    : 'F';
+  const tauntPool =
+    FAIL_TAUNTS[info?.reason ?? 'DEFAULT'] ?? FAIL_TAUNTS.DEFAULT;
+  const taunt = tauntPool[(hud.score + hud.hitsMiss) % tauntPool.length];
 
   return (
     <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#2B3A42]/50 p-2.5 backdrop-blur-[2px] sm:p-4">
@@ -70,12 +101,25 @@ export function GameOverModal({
                 ? `膀胱已排空 · 最终命中率 ${hud.accuracy}% · 洁净度保留 ${hud.cleanliness}%`
                 : info?.subtitle}
             </p>
+            {!isCleared && (
+              <div className="mt-1 border border-[#2B3A42] bg-[#2B3A42] px-2.5 py-0.5 text-[10px] font-black text-[#FFE800] sm:text-[11px]">
+                评语：{taunt}
+              </div>
+            )}
           </div>
 
           <div className="grid grid-cols-5 gap-1 text-center sm:gap-1.5">
-            <div className="border-2 border-[#2B3A42] bg-[#FFD43B]/45 py-1.5 sm:py-2">
-              <div className="text-base font-black italic leading-none text-[#2B3A42] sm:text-lg">
-                {hud.maxStyleRank === 'NONE' ? '-' : hud.maxStyleRank}
+            <div
+              className={`border-2 border-[#2B3A42] py-1.5 sm:py-2 ${
+                isCleared ? 'bg-[#FFD43B]/45' : 'bg-[#FF5E3A]/20'
+              }`}
+            >
+              <div
+                className={`text-base font-black italic leading-none sm:text-lg ${
+                  isCleared ? 'text-[#2B3A42]' : 'text-[#C92A2A]'
+                }`}
+              >
+                {displayRank}
               </div>
               <div className="mt-0.5 text-[9px] font-bold text-[#435763] sm:text-[10px]">
                 评级
