@@ -566,7 +566,7 @@ export class GameEngine {
     this.gameOverInfo = null;
     this.playerX = 0.82;
     this.playerY = 0;
-    this.playerZ = 0.45;
+    this.playerZ = 0.6;
     this.orbitVelY = 0;
     this.slipSpin = 0;
     this.slipVx = 0;
@@ -2353,8 +2353,8 @@ export class GameEngine {
     // pitch -20° (down) -> upper -78°, forearm -42°, hand -20°
     // pitch +24° (mid)  -> upper -55°, forearm  +4°, hand +24°
     // pitch +65° (high) -> upper -34°, forearm +46°, hand +65°
-    const upperAngleDeg = -78 + t * 44;
-    const forearmAngleDeg = -42 + t * 88;
+    const upperAngleDeg = -84 + t * 14;
+    const forearmAngleDeg = -55 + t * 40;
     const handAngleDeg = this.actualPitchDeg;
 
     const upperAngleRad = (upperAngleDeg * Math.PI) / 180;

@@ -248,7 +248,7 @@ export const WORLD = {
   floorMinX: 0.35,
   floorMaxX: 2.35,
   floorMinZ: -0.75,
-  floorMaxZ: 0.75,
+  floorMaxZ: 1.1,
 
   // Pixel-accurate toilet sprite placement & measured hitboxes (toilet_open.png 446x640)
   toiletSpriteAnchorOffsetX: 0.12,
