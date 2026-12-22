@@ -148,8 +148,8 @@ export const TRAIT_META: Record<
   { label: string; short: string; color: string; desc: string }
 > = {
   MORNING_WOOD: {
-    label: '晨勃强制高压',
-    short: '晨勃高压',
+    label: '陈伯强制高压',
+    short: '陈伯高压',
     color: '#FF5E3A',
     desc: '角度会被持续向上拉扯，水压猛增更容易滋高',
   },

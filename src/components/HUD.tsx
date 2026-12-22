@@ -336,7 +336,7 @@ export function HUD({
           ) : hud.isMorningWood ? (
             <div className="animate-alert-shake inline-flex items-center gap-1 border-2 border-[#2B3A42] bg-[#FF5E3A] px-2.5 py-0.5 text-xs font-black text-white shadow-[2px_2px_0_#2B3A42]">
               <AlertTriangle className="h-3.5 w-3.5" />
-              晨勃高压
+              陈伯高压
             </div>
           ) : null}
 

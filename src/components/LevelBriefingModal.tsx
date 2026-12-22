@@ -36,7 +36,7 @@ export function LevelBriefingModal({
     effects.push({
       id: 'OLD_LEGEND',
       title: '老骥伏枥',
-      desc: '高龄弯腰遇上晨勃高压，射程变短、角度上翘还会分叉',
+      desc: '高龄弯腰遇上陈伯高压，射程变短、角度上翘还会分叉',
       color: '#D9480F',
       kind: 'trait',
     });
