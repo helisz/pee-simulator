@@ -6,9 +6,7 @@ import {
   Trophy,
   Volume2,
   VolumeX,
-  ShoppingBag,
   Home,
-  Github,
   Coins,
   Pause,
 } from 'lucide-react';
@@ -97,8 +95,8 @@ export function PauseModal({
           </button>
         </div>
 
-        {/* Menu Actions Grid */}
-        <div className="modal-landscape-grid grid grid-cols-1 gap-3 sm:grid-cols-2">
+        {/* Menu Actions Grid (clean 2x2 without Shop / GitHub) */}
+        <div className="modal-landscape-grid grid grid-cols-2 gap-3">
           <button
             id="btn-pause-input-mode"
             type="button"
@@ -137,19 +135,6 @@ export function PauseModal({
             <span>{muted ? '开启音效' : '静音'}</span>
           </button>
 
-          <div
-            aria-disabled="true"
-            className="flex cursor-not-allowed items-center justify-between border-2 border-[#2B3A42]/35 bg-[#F4F1E6] px-3 py-2.5 text-left text-xs font-black text-[#64748B] opacity-80"
-          >
-            <span className="inline-flex items-center gap-2">
-              <ShoppingBag className="h-4 w-4 shrink-0" />
-              积分商店
-            </span>
-            <span className="border border-[#2B3A42]/30 bg-white px-1.5 py-0.5 text-xs">
-              即将到来
-            </span>
-          </div>
-
           <button
             id="btn-pause-home"
             type="button"
@@ -159,17 +144,6 @@ export function PauseModal({
             <Home className="h-4 w-4 shrink-0" />
             <span>返回主界面</span>
           </button>
-
-          <a
-            id="link-pause-github"
-            href="https://github.com/helisz/pee-simulator"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="btn-paper flex items-center gap-2 bg-[#FFFDF7] px-3 py-2.5 text-left text-xs font-black text-[#2B3A42] hover:bg-[#FFD43B]/40"
-          >
-            <Github className="h-4 w-4 shrink-0" />
-            <span>GitHub 仓库</span>
-          </a>
         </div>
       </div>
     </div>

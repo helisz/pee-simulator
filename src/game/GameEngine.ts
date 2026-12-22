@@ -1677,11 +1677,13 @@ export class GameEngine {
       : null;
 
     if (bgImg && bgImg.width > 0 && bgImg.height > 0) {
+      const isPortrait = this.viewH > this.viewW;
       const scale = Math.max(this.viewW / bgImg.width, this.viewH / bgImg.height);
       const drawW = bgImg.width * scale;
       const drawH = bgImg.height * scale;
       const drawX = (this.viewW - drawW) * 0.5;
-      const drawY = (this.viewH - drawH) * 0.5;
+      const portraitShiftY = isPortrait ? -this.viewH * 0.14 : 0;
+      const drawY = (this.viewH - drawH) * 0.5 + portraitShiftY;
       ctx.drawImage(bgImg, drawX, drawY, drawW, drawH);
 
       const guideA = this.proj(WORLD.floorMinX, 0.005, 0);
@@ -2064,6 +2066,7 @@ export class GameEngine {
       : null;
 
     if (bgTex) {
+      const isPortrait = this.viewH > this.viewW;
       this.bgSprite.texture = bgTex;
       this.bgSprite.visible = true;
       const scale = Math.max(
@@ -2073,16 +2076,15 @@ export class GameEngine {
       const drawW = bgTex.width * scale;
       const drawH = bgTex.height * scale;
       const drawX = (this.viewW - drawW) * 0.5;
-      const drawY = (this.viewH - drawH) * 0.5;
+      // On mobile portrait, shift the room illustration upward so it frames cleanly behind player & toilet
+      const portraitShiftY = isPortrait ? -this.viewH * 0.14 : 0;
+      const drawY = (this.viewH - drawH) * 0.5 + portraitShiftY;
       this.bgSprite.scale.set(scale);
       this.bgSprite.x = drawX;
       this.bgSprite.y = drawY;
 
-      // Project each planet's normalized window rect through cover transform for ghost scare
-      const winNorm =
-        env.planet === 'Mars'
-          ? { x0: 0.19, y0: 0.175, x1: 0.34, y1: 0.495 }
-          : { x0: 0.148, y0: 0.075, x1: 0.252, y1: 0.395 };
+      // Project normalized window rect from image_2 bathroom layout through cover transform
+      const winNorm = { x0: 0.365, y0: 0.184, x1: 0.456, y1: 0.392 };
       const wx = drawX + winNorm.x0 * drawW;
       const wy = drawY + winNorm.y0 * drawH;
       const ww = (winNorm.x1 - winNorm.x0) * drawW;

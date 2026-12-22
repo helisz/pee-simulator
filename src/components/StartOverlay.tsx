@@ -69,36 +69,68 @@ export function StartOverlay({
           <button
             id="btn-home-menu"
             type="button"
-            onClick={() => setMenuOpen((v) => !v)}
-            aria-label="选项"
+            onClick={() => setMenuOpen(true)}
+            aria-label="菜单"
             className="hud-card flex h-9 items-center gap-1.5 px-3 text-xs font-black text-[#2B3A42] transition hover:bg-[#FFD43B] sm:h-10 sm:text-sm"
           >
-            {menuOpen ? (
-              <X className="h-4 w-4" />
-            ) : (
-              <Menu className="h-4 w-4" />
-            )}
-            <span>选项</span>
+            <Menu className="h-4 w-4" />
+            <span>菜单</span>
           </button>
+        </div>
+      </div>
 
-          {menuOpen && (
-            <div className="paper-sheet absolute right-0 top-12 z-40 flex w-48 flex-col p-1.5">
-              <PaperPins size="sm" color="#94a3b8" />
+      {/* Centered Home Menu Modal (matches in-game PauseModal) */}
+      {menuOpen && (
+        <div
+          id="home-menu-modal"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#2B3A42]/50 p-4 backdrop-blur-[2px]"
+          role="dialog"
+          aria-modal="true"
+          aria-label="主界面菜单"
+          onClick={() => setMenuOpen(false)}
+        >
+          <div
+            className="paper-sheet modal-landscape-compact relative flex w-full max-w-md flex-col gap-4 p-5 sm:p-6"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <PaperPins size="md" color="#FFD43B" />
 
+            <div className="flex items-center justify-between gap-3 border-b-2 border-[#2B3A42]/20 pb-4">
+              <div className="flex items-center gap-3">
+                <span className="flex h-10 w-10 items-center justify-center border-2 border-[#2B3A42] bg-[#FFD43B] shadow-[2px_2px_0_#2B3A42]">
+                  <Menu className="h-5 w-5 text-[#2B3A42]" />
+                </span>
+                <h2 className="text-xl font-black leading-tight text-[#2B3A42]">
+                  菜单
+                </h2>
+              </div>
+
+              <button
+                id="btn-home-menu-close"
+                type="button"
+                onClick={() => setMenuOpen(false)}
+                aria-label="关闭菜单"
+                className="border-2 border-[#2B3A42] bg-[#F4F1E6] p-1.5 hover:bg-[#FFD43B]"
+              >
+                <X className="h-4 w-4 text-[#2B3A42]" />
+              </button>
+            </div>
+
+            <div className="modal-landscape-grid grid grid-cols-1 gap-3 sm:grid-cols-2">
               <button
                 type="button"
                 onClick={() => {
                   setMenuOpen(false);
                   onOpenInputModal();
                 }}
-                className="flex items-center gap-2 px-3 py-2 text-left text-xs font-black text-[#2B3A42] hover:bg-[#F4F1E6]"
+                className="btn-paper flex items-center gap-2 bg-[#FFFDF7] px-3 py-2.5 text-left text-xs font-black text-[#2B3A42] hover:bg-[#F4F1E6]"
               >
                 {inputMode === 'touch' ? (
-                  <Smartphone className="h-4 w-4" />
+                  <Smartphone className="h-4 w-4 shrink-0" />
                 ) : (
-                  <Keyboard className="h-4 w-4" />
+                  <Keyboard className="h-4 w-4 shrink-0" />
                 )}
-                操作方式说明
+                <span>操作方式说明</span>
               </button>
 
               <button
@@ -107,34 +139,34 @@ export function StartOverlay({
                   setMenuOpen(false);
                   onOpenLeaderboard();
                 }}
-                className="flex items-center gap-2 px-3 py-2 text-left text-xs font-black text-[#2B3A42] hover:bg-[#F4F1E6]"
+                className="btn-paper flex items-center gap-2 bg-[#FFFDF7] px-3 py-2.5 text-left text-xs font-black text-[#2B3A42] hover:bg-[#F4F1E6]"
               >
-                <Trophy className="h-4 w-4" />
-                历史快照榜单
+                <Trophy className="h-4 w-4 shrink-0" />
+                <span>历史快照榜单</span>
               </button>
 
               <button
                 type="button"
                 onClick={onToggleMute}
-                className="flex items-center gap-2 px-3 py-2 text-left text-xs font-black text-[#2B3A42] hover:bg-[#F4F1E6]"
+                className="btn-paper flex items-center gap-2 bg-[#FFFDF7] px-3 py-2.5 text-left text-xs font-black text-[#2B3A42] hover:bg-[#F4F1E6]"
               >
                 {muted ? (
-                  <VolumeX className="h-4 w-4 text-[#FF5E3A]" />
+                  <VolumeX className="h-4 w-4 shrink-0 text-[#FF5E3A]" />
                 ) : (
-                  <Volume2 className="h-4 w-4" />
+                  <Volume2 className="h-4 w-4 shrink-0" />
                 )}
-                {muted ? '开启音效' : '静音'}
+                <span>{muted ? '开启音效' : '静音'}</span>
               </button>
 
               <div
                 aria-disabled="true"
-                className="flex cursor-not-allowed items-center justify-between px-3 py-2 text-left text-xs font-black text-[#64748B] opacity-75"
+                className="flex cursor-not-allowed items-center justify-between border-2 border-[#2B3A42]/35 bg-[#F4F1E6] px-3 py-2.5 text-left text-xs font-black text-[#64748B] opacity-80"
               >
                 <span className="inline-flex items-center gap-2">
-                  <ShoppingBag className="h-4 w-4" />
+                  <ShoppingBag className="h-4 w-4 shrink-0" />
                   积分商店
                 </span>
-                <span className="border border-[#2B3A42]/30 bg-[#F4F1E6] px-1 py-0.5 text-xs">
+                <span className="border border-[#2B3A42]/30 bg-white px-1.5 py-0.5 text-xs">
                   即将到来
                 </span>
               </div>
@@ -144,30 +176,30 @@ export function StartOverlay({
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={() => setMenuOpen(false)}
-                className="flex items-center gap-2 border-t border-[#2B3A42]/20 px-3 py-2 text-left text-xs font-black text-[#2B3A42] hover:bg-[#FFD43B]/40"
+                className="btn-paper flex items-center gap-2 bg-[#FFFDF7] px-3 py-2.5 text-left text-xs font-black text-[#2B3A42] hover:bg-[#FFD43B]/40 sm:col-span-2 sm:justify-center"
               >
-                <Github className="h-4 w-4" />
-                GitHub 仓库
+                <Github className="h-4 w-4 shrink-0" />
+                <span>GitHub 仓库</span>
               </a>
             </div>
-          )}
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Center Hero Illustration + Logo + Subtitle */}
-      <div className="relative z-10 mx-auto flex w-full max-w-2xl flex-col items-center justify-center gap-3 py-2 sm:gap-4">
-        <div className="paper-sheet w-full max-w-xl overflow-hidden p-1.5 sm:p-2">
+      <div className="relative z-10 mx-auto flex w-full max-w-2xl flex-col items-center justify-center gap-4 py-2">
+        <div className="paper-sheet w-fit overflow-hidden p-2">
           <PaperPins size="sm" color="#FFD43B" />
-          <div className="aspect-[16/9] w-full max-h-[42dvh] overflow-hidden border-2 border-[#2B3A42] bg-[#C1E3D6]">
+          <div className="aspect-square h-[36dvh] max-h-80 w-auto overflow-hidden border-2 border-[#2B3A42] bg-[#C1E3D6] sm:h-[40dvh]">
             <img
-              src={`${BASE}assets/home_hero.jpg`}
+              src={`${BASE}assets/home_hero.webp`}
               alt="黄金抛物线主视觉插画"
               className="h-full w-full object-cover"
             />
           </div>
         </div>
 
-        <div className="flex flex-col items-center gap-1 text-center">
+        <div className="flex flex-col items-center gap-1.5 text-center">
           <h1
             className="modal-landscape-compact-hero text-4xl font-black tracking-tight text-[#2B3A42] sm:text-6xl"
             style={{ textShadow: '4px 4px 0 #FFD43B' }}
@@ -181,7 +213,7 @@ export function StartOverlay({
       </div>
 
       {/* Bottom Action Area: Row 1 = Start (Yellow), Row 2 = Controls + Leaderboard (White) */}
-      <div className="relative z-10 mx-auto flex w-full max-w-md flex-col gap-2.5 pb-1 sm:gap-3">
+      <div className="relative z-10 mx-auto flex w-full max-w-md flex-col gap-3 pb-1">
         <button
           id="btn-start-game"
           type="button"
@@ -192,7 +224,7 @@ export function StartOverlay({
           开始游戏
         </button>
 
-        <div className="grid grid-cols-2 gap-2.5">
+        <div className="grid grid-cols-2 gap-3">
           <button
             id="btn-home-controls"
             type="button"
