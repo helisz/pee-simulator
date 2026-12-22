@@ -73,6 +73,8 @@ export class GameEngine {
   private toiletWaterGraphics = new Graphics();
   private charGraphics = new Graphics();
   private charSprite = new Sprite();
+  private upperArmSprite = new Sprite();
+  private forearmSprite = new Sprite();
   private handSprite = new Sprite();
   private streamGraphics = new Graphics();
   private toiletFrontGraphics = new Graphics();
@@ -215,7 +217,11 @@ export class GameEngine {
       this.toiletWaterLayer.mask = this.bowlMaskSprite;
       this.charSprite.anchor.set(0.5, 0.94);
       this.charSprite.visible = false;
-      this.handSprite.anchor.set(0.14, 0.42);
+      this.upperArmSprite.anchor.set(0.219, 0.5);
+      this.upperArmSprite.visible = false;
+      this.forearmSprite.anchor.set(0.181, 0.5);
+      this.forearmSprite.visible = false;
+      this.handSprite.anchor.set(0.06, 0.38);
       this.handSprite.visible = false;
 
       this.bgSprite.visible = false;
@@ -229,8 +235,10 @@ export class GameEngine {
         this.bowlMaskSprite,
         this.toiletWaterLayer,
         this.charGraphics,
-        this.handSprite,
         this.charSprite,
+        this.upperArmSprite,
+        this.handSprite,
+        this.forearmSprite,
         this.streamGraphics,
         this.toiletFrontGraphics,
         this.fxGraphics,
@@ -244,8 +252,12 @@ export class GameEngine {
         this.textures = loaded;
         this.toiletSprite.texture = loaded.toiletOpen;
         this.toiletSprite.visible = true;
-        this.charSprite.texture = loaded.charNormalBody;
+        this.charSprite.texture = loaded.charNormalTorso;
         this.charSprite.visible = true;
+        this.upperArmSprite.texture = loaded.armNormalUpper;
+        this.upperArmSprite.visible = true;
+        this.forearmSprite.texture = loaded.armNormalForearm;
+        this.forearmSprite.visible = true;
         this.handSprite.texture = loaded.flashlightHand;
         this.handSprite.visible = true;
         this.render();
@@ -1632,25 +1644,11 @@ export class GameEngine {
       const isMorningWood = env.traits.includes('MORNING_WOOD');
       const isElder = env.age >= 65;
 
-      // Draw hand behind character body (1.5x scaled)
-      if (!isSlipping) {
-        const hImg = this.fallbackImages.flashlightHand;
-        const pivot = this.getFlashlightPivotWorldPos();
-        const pivotPt = this.proj(pivot.x, pivot.y, pivot.z);
-        const hW = 87 * s;
-        const hH = hW * (hImg.height / Math.max(1, hImg.width));
-        ctx.save();
-        ctx.translate(pivotPt.sx, pivotPt.sy);
-        ctx.rotate((-this.actualPitchDeg * Math.PI) / 180);
-        ctx.drawImage(hImg, -hW * 0.06, -hH * 0.38, hW, hH);
-        ctx.restore();
-      }
-
       const cImg = isSlipping
         ? this.fallbackImages.charSlip
         : isElder
-        ? this.fallbackImages.charElderBody
-        : this.fallbackImages.charNormalBody;
+        ? this.fallbackImages.charElderTorso
+        : this.fallbackImages.charNormalTorso;
       const cH = (isSlipping ? 322.5 : isElder ? 382.5 : 408) * s;
       const cW = cH * (cImg.width / Math.max(1, cImg.height));
       const anchorY = isSlipping ? 0.72 : 0.94;
@@ -1659,6 +1657,47 @@ export class GameEngine {
       if (isMorningWood && !isSlipping) ctx.rotate(-0.06);
       ctx.drawImage(cImg, -cW * 0.5, -cH * anchorY, cW, cH);
       ctx.restore();
+
+      if (!isSlipping) {
+        const rig = this.getArmRigWorld();
+        const shPt = this.proj(rig.shoulder.x, rig.shoulder.y, rig.shoulder.z);
+        const elPt = this.proj(rig.elbow.x, rig.elbow.y, rig.elbow.z);
+        const wrPt = this.proj(rig.wrist.x, rig.wrist.y, rig.wrist.z);
+
+        // 1. Upper arm
+        const uImg = isElder
+          ? this.fallbackImages.armElderUpper
+          : this.fallbackImages.armNormalUpper;
+        const uW = (isElder ? 90 : 95) * s;
+        const uH = uW * (uImg.height / Math.max(1, uImg.width));
+        ctx.save();
+        ctx.translate(shPt.sx, shPt.sy);
+        ctx.rotate(-rig.upperAngleRad);
+        ctx.drawImage(uImg, -uW * 0.219, -uH * 0.5, uW, uH);
+        ctx.restore();
+
+        // 2. Hand + flashlight (behind forearm cuff)
+        const hImg = this.fallbackImages.flashlightHand;
+        const hW = 87 * s;
+        const hH = hW * (hImg.height / Math.max(1, hImg.width));
+        ctx.save();
+        ctx.translate(wrPt.sx, wrPt.sy);
+        ctx.rotate(-rig.handAngleRad);
+        ctx.drawImage(hImg, -hW * 0.06, -hH * 0.38, hW, hH);
+        ctx.restore();
+
+        // 3. Forearm (covers elbow cap & wrist cuff)
+        const fImg = isElder
+          ? this.fallbackImages.armElderForearm
+          : this.fallbackImages.armNormalForearm;
+        const fW = (isElder ? 76 : 82) * s;
+        const fH = fW * (fImg.height / Math.max(1, fImg.width));
+        ctx.save();
+        ctx.translate(elPt.sx, elPt.sy);
+        ctx.rotate(-rig.forearmAngleRad);
+        ctx.drawImage(fImg, -fW * 0.181, -fH * 0.5, fW, fH);
+        ctx.restore();
+      }
     } else {
       ctx.fillStyle = hex(PALETTE.navyDenim);
       ctx.fillRect(px - 20 * s, py - 110 * s, 40 * s, 102 * s);
@@ -2055,23 +2094,80 @@ export class GameEngine {
     return { alphaMult, tailPow, visibleDots };
   }
 
-  private getFlashlightPivotWorldPos(): { x: number; y: number; z: number } {
+  private getArmRigWorld(): {
+    shoulder: { x: number; y: number; z: number };
+    elbow: { x: number; y: number; z: number };
+    wrist: { x: number; y: number; z: number };
+    upperAngleRad: number;
+    forearmAngleRad: number;
+    handAngleRad: number;
+  } {
     const isElder = this.level.env.age >= 65;
-    return {
-      x: this.playerX + (isElder ? 0.36 : 0.315),
-      y: this.playerY + (isElder ? 1.02 : 0.99),
+    const isMorningWood = this.level.env.traits.includes('MORNING_WOOD');
+    // Shoulder socket in world meters (matches 1.5x scaled charNormalTorso / charElderTorso)
+    const leanX = isMorningWood ? -0.07 : 0;
+    const shoulder = {
+      x: this.playerX + (isElder ? 0.145 : 0.135) + leanX,
+      y: this.playerY + (isElder ? 1.36 : 1.46),
       z: this.playerZ,
+    };
+
+    const t = Math.max(
+      0,
+      Math.min(
+        1,
+        (this.actualPitchDeg - WORLD.minPitchDeg) /
+          (WORLD.maxPitchDeg - WORLD.minPitchDeg)
+      )
+    );
+
+    // Smooth anatomical joint curve:
+    // pitch -20° (down) -> upper -78°, forearm -42°, hand -20°
+    // pitch +24° (mid)  -> upper -55°, forearm  +4°, hand +24°
+    // pitch +65° (high) -> upper -34°, forearm +46°, hand +65°
+    const upperAngleDeg = -78 + t * 44;
+    const forearmAngleDeg = -42 + t * 88;
+    const handAngleDeg = this.actualPitchDeg;
+
+    const upperAngleRad = (upperAngleDeg * Math.PI) / 180;
+    const forearmAngleRad = (forearmAngleDeg * Math.PI) / 180;
+    const handAngleRad = (handAngleDeg * Math.PI) / 180;
+
+    const upperLen = isElder ? 0.275 : 0.29;
+    const forearmLen = isElder ? 0.255 : 0.265;
+
+    const elbow = {
+      x: shoulder.x + Math.cos(upperAngleRad) * upperLen,
+      y: shoulder.y + Math.sin(upperAngleRad) * upperLen,
+      z: shoulder.z,
+    };
+    const wrist = {
+      x: elbow.x + Math.cos(forearmAngleRad) * forearmLen,
+      y: elbow.y + Math.sin(forearmAngleRad) * forearmLen,
+      z: elbow.z,
+    };
+
+    return {
+      shoulder,
+      elbow,
+      wrist,
+      upperAngleRad,
+      forearmAngleRad,
+      handAngleRad,
     };
   }
 
+  private getFlashlightPivotWorldPos(): { x: number; y: number; z: number } {
+    return this.getArmRigWorld().wrist;
+  }
+
   private getEmitterWorldPos(): { x: number; y: number; z: number } {
-    const pivot = this.getFlashlightPivotWorldPos();
-    const rad = (this.actualPitchDeg * Math.PI) / 180;
-    const tipDist = this.textures || this.fallbackImages ? 0.345 : 0.21;
+    const rig = this.getArmRigWorld();
+    const tipDist = this.textures || this.fallbackImages ? 0.41 : 0.24;
     return {
-      x: pivot.x + Math.cos(rad) * tipDist,
-      y: pivot.y + Math.sin(rad) * tipDist,
-      z: pivot.z,
+      x: rig.wrist.x + Math.cos(rig.handAngleRad) * tipDist,
+      y: rig.wrist.y + Math.sin(rig.handAngleRad) * tipDist,
+      z: rig.wrist.z,
     };
   }
 
@@ -2476,19 +2572,29 @@ export class GameEngine {
     const px = base.sx + jitterX;
     const py = base.sy;
 
-    // Use decoupled AI-generated body + rotating hand/flashlight PNG rig when loaded
+    // Use decoupled torso + articulated upper arm + forearm + hand/flashlight PNG rig when loaded
     if (this.textures) {
       const isSlipping =
         this.phase === 'gameover' && this.gameOverReason === 'SLIP_AND_FALL';
       const isElder = env.age >= 65;
       if (isSlipping) {
         this.charSprite.texture = this.textures.charSlip;
+        this.upperArmSprite.visible = false;
+        this.forearmSprite.visible = false;
         this.handSprite.visible = false;
       } else {
         this.charSprite.texture = isElder
-          ? this.textures.charElderBody
-          : this.textures.charNormalBody;
+          ? this.textures.charElderTorso
+          : this.textures.charNormalTorso;
+        this.upperArmSprite.texture = isElder
+          ? this.textures.armElderUpper
+          : this.textures.armNormalUpper;
+        this.forearmSprite.texture = isElder
+          ? this.textures.armElderForearm
+          : this.textures.armNormalForearm;
         this.handSprite.texture = this.textures.flashlightHand;
+        this.upperArmSprite.visible = true;
+        this.forearmSprite.visible = true;
         this.handSprite.visible = true;
       }
       this.charSprite.visible = true;
@@ -2506,16 +2612,35 @@ export class GameEngine {
         ? -0.06
         : 0;
 
-      // Rotating hand + flashlight anchored strictly at the sleeve cuff socket (1.5x scaled)
+      // Articulated 3-segment right arm: shoulder -> upper arm -> elbow -> forearm -> wrist -> hand+flashlight
       if (!isSlipping) {
-        const pivot = this.getFlashlightPivotWorldPos();
-        const pivotPt = this.proj(pivot.x, pivot.y, pivot.z);
+        const rig = this.getArmRigWorld();
+        const shPt = this.proj(rig.shoulder.x, rig.shoulder.y, rig.shoulder.z);
+        const elPt = this.proj(rig.elbow.x, rig.elbow.y, rig.elbow.z);
+        const wrPt = this.proj(rig.wrist.x, rig.wrist.y, rig.wrist.z);
+
+        const upperScale =
+          ((isElder ? 90 : 95) * s) / Math.max(1, this.upperArmSprite.texture.width);
+        this.upperArmSprite.scale.set(upperScale);
+        this.upperArmSprite.anchor.set(0.219, 0.5);
+        this.upperArmSprite.x = shPt.sx + jitterX;
+        this.upperArmSprite.y = shPt.sy;
+        this.upperArmSprite.rotation = -rig.upperAngleRad;
+
+        const forearmScale =
+          ((isElder ? 76 : 82) * s) / Math.max(1, this.forearmSprite.texture.width);
+        this.forearmSprite.scale.set(forearmScale);
+        this.forearmSprite.anchor.set(0.181, 0.5);
+        this.forearmSprite.x = elPt.sx + jitterX;
+        this.forearmSprite.y = elPt.sy;
+        this.forearmSprite.rotation = -rig.forearmAngleRad;
+
         const handScale = (87 * s) / Math.max(1, this.handSprite.texture.width);
         this.handSprite.scale.set(handScale);
         this.handSprite.anchor.set(0.06, 0.38);
-        this.handSprite.x = pivotPt.sx + jitterX;
-        this.handSprite.y = pivotPt.sy;
-        this.handSprite.rotation = (-this.actualPitchDeg * Math.PI) / 180;
+        this.handSprite.x = wrPt.sx + jitterX;
+        this.handSprite.y = wrPt.sy;
+        this.handSprite.rotation = -rig.handAngleRad;
       }
 
       // Sweat drops & tension arc for Morning Wood
@@ -2538,6 +2663,8 @@ export class GameEngine {
     }
 
     this.charSprite.visible = false;
+    this.upperArmSprite.visible = false;
+    this.forearmSprite.visible = false;
     this.handSprite.visible = false;
 
     // Feet
