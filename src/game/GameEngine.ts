@@ -1641,9 +1641,16 @@ export class GameEngine {
         0.042
       );
       const outOfSweet = isAiming && distInfo.status !== 'optimal';
-      for (let i = 0; i < points.length; i++) {
+      const fade = isAiming
+        ? this.getAimPreviewFade(points.length)
+        : { alphaMult: 1, tailPow: 1, visibleDots: points.length };
+      const dotLimit = Math.min(points.length, fade.visibleDots);
+      for (let i = 0; i < dotLimit; i++) {
         const pt = this.proj(points[i].x, points[i].y, points[i].z);
-        const alpha = (1 - i / points.length) * (isAiming ? 0.88 : 0.65);
+        const tailT = Math.max(0, 1 - i / Math.max(1, dotLimit));
+        const alpha =
+          Math.pow(tailT, fade.tailPow) * fade.alphaMult * (isAiming ? 0.88 : 0.65);
+        if (alpha <= 0.015) continue;
         ctx.beginPath();
         ctx.arc(pt.sx, pt.sy, (isAiming ? 4.6 : 3.2) * s, 0, Math.PI * 2);
         ctx.fillStyle = outOfSweet
@@ -1950,6 +1957,30 @@ export class GameEngine {
       return { status: 'too_close', wobbleFactor: 0.9 + err * 1.65 };
     }
     return { status: 'optimal', wobbleFactor: 0.14 };
+  }
+
+  /**
+   * During aiming, the closer the player stands to the toilet,
+   * the fainter the preview line & tail become (showing only 2-3 faint dots near the nozzle, disappearing at closest).
+   */
+  private getAimPreviewFade(totalDots: number): {
+    alphaMult: number;
+    tailPow: number;
+    visibleDots: number;
+  } {
+    const startX = 1.05;
+    const endX = WORLD.floorMaxX - 0.04;
+    const t = Math.max(0, Math.min(1, (this.playerX - startX) / (endX - startX)));
+    if (t >= 0.96) {
+      return { alphaMult: 0, tailPow: 6, visibleDots: 0 };
+    }
+    const alphaMult = Math.pow(1 - t, 1.4);
+    const tailPow = 1 + t * 5.0;
+    const visibleDots =
+      t < 0.15
+        ? totalDots
+        : Math.max(2, Math.round(totalDots * Math.pow(1 - t, 1.55)));
+    return { alphaMult, tailPow, visibleDots };
   }
 
   private getFlashlightPivotWorldPos(): { x: number; y: number; z: number } {
@@ -2609,9 +2640,16 @@ export class GameEngine {
       );
 
       const outOfSweet = isAiming && distInfo.status !== 'optimal';
-      for (let i = 0; i < points.length; i++) {
+      const fade = isAiming
+        ? this.getAimPreviewFade(points.length)
+        : { alphaMult: 1, tailPow: 1, visibleDots: points.length };
+      const dotLimit = Math.min(points.length, fade.visibleDots);
+      for (let i = 0; i < dotLimit; i++) {
         const pt = this.proj(points[i].x, points[i].y, points[i].z);
-        const alpha = (1 - i / points.length) * (isAiming ? 0.92 : 0.72);
+        const tailT = Math.max(0, 1 - i / Math.max(1, dotLimit));
+        const alpha =
+          Math.pow(tailT, fade.tailPow) * fade.alphaMult * (isAiming ? 0.92 : 0.72);
+        if (alpha <= 0.015) continue;
         const dotR = (isAiming ? 4.8 : isMorningWood ? 4 : 3.2) * s;
         g.beginPath()
           .circle(pt.sx, pt.sy, dotR)
