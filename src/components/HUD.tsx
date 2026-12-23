@@ -311,22 +311,78 @@ export function HUD({ hud, onOpenPause }: HUDProps) {
         </div>
       </div>
 
-      {/* Minimal Distance Tag during aiming */}
-      {hud.phase === 'aiming' && (
-        <div className="flex items-center justify-center">
-          {hud.aimDistanceStatus === 'optimal' ? (
-            <span className="border-2 border-[#2B3A42] bg-[#D3F9D8] px-3 py-0.5 text-xs font-black text-[#2B3A42] shadow-[2px_2px_0_rgba(43,58,66,0.2)]">
-              距离适中
-            </span>
-          ) : hud.aimDistanceStatus === 'too_close' ? (
-            <span className="animate-alert-shake border-2 border-[#2B3A42] bg-[#FF5E3A] px-3 py-0.5 text-xs font-black text-white shadow-[2px_2px_0_#2B3A42]">
-              太近了
-            </span>
-          ) : (
-            <span className="animate-alert-shake border-2 border-[#2B3A42] bg-[#FF5E3A] px-3 py-0.5 text-xs font-black text-white shadow-[2px_2px_0_#2B3A42]">
-              太远了
-            </span>
-          )}
+      {/* Prep Phase Header + 8s Burning Fuse Countdown (shown until firing starts) */}
+      {hud.phase === 'aiming' && hud.fireCountdown <= 0 && (
+        <div className="flex flex-col items-center gap-1.5">
+          <div
+            className={`hud-card flex w-60 flex-col gap-1 px-3 py-1.5 sm:w-72 ${
+              hud.prepTimeLeft <= 2.5 ? 'animate-alert-shake border-[#FF5E3A]' : ''
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2 text-xs font-black text-[#2B3A42]">
+              <span className="inline-flex items-center gap-1 tracking-wider">
+                <span className="inline-block h-2 w-2 rounded-full bg-[#FF5E3A]" />
+                准备阶段
+              </span>
+              <span
+                className={`tabular-nums ${
+                  hud.prepTimeLeft <= 2.5 ? 'text-[#E03131]' : 'text-[#435763]'
+                }`}
+              >
+                {hud.prepTimeLeft.toFixed(1)}s
+              </span>
+            </div>
+
+            {/* 8s Burning Fuse Track */}
+            <div className="relative h-2.5 w-full overflow-visible rounded-full border-2 border-[#2B3A42] bg-[#E9ECEF]">
+              <div
+                className="relative h-full rounded-full transition-[width] duration-75"
+                style={{
+                  width: `${Math.max(
+                    0,
+                    Math.min(100, (hud.prepTimeLeft / Math.max(0.1, hud.prepDuration)) * 100)
+                  )}%`,
+                  background:
+                    hud.prepTimeLeft <= 2.5
+                      ? 'repeating-linear-gradient(45deg, #E03131 0 6px, #FF922B 6px 12px)'
+                      : 'repeating-linear-gradient(45deg, #D97706 0 6px, #FFD43B 6px 12px)',
+                }}
+              >
+                {hud.prepTimeLeft > 0.05 && (
+                  <div
+                    className="animate-liquid-tip pointer-events-none absolute -right-2 top-1/2 h-4 w-4 -translate-y-1/2 rounded-full"
+                    style={{
+                      background:
+                        'radial-gradient(circle, #FFFFFF 0%, #FFE800 40%, #FF5E3A 75%, rgba(255,94,58,0) 100%)',
+                      boxShadow: '0 0 10px 2px rgba(255, 94, 58, 0.85)',
+                    }}
+                  />
+                )}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-center gap-1.5">
+            {hud.aimDistanceStatus === 'optimal' ? (
+              <span className="border-2 border-[#2B3A42] bg-[#D3F9D8] px-3 py-0.5 text-xs font-black text-[#2B3A42] shadow-[2px_2px_0_rgba(43,58,66,0.2)]">
+                距离适中
+              </span>
+            ) : hud.aimDistanceStatus === 'too_close' ? (
+              <span className="animate-alert-shake border-2 border-[#2B3A42] bg-[#FF5E3A] px-3 py-0.5 text-xs font-black text-white shadow-[2px_2px_0_#2B3A42]">
+                太近了
+              </span>
+            ) : (
+              <span className="animate-alert-shake border-2 border-[#2B3A42] bg-[#FF5E3A] px-3 py-0.5 text-xs font-black text-white shadow-[2px_2px_0_#2B3A42]">
+                太远了
+              </span>
+            )}
+
+            {hud.prepStatusLabel && (
+              <span className="animate-alert-shake border-2 border-[#2B3A42] bg-[#FFF4E6] px-2.5 py-0.5 text-xs font-black text-[#D9480F] shadow-[2px_2px_0_#2B3A42]">
+                {hud.prepStatusLabel}
+              </span>
+            )}
+          </div>
         </div>
       )}
 
@@ -397,6 +453,14 @@ export function HUD({ hud, onOpenPause }: HUDProps) {
               漏电预警
             </span>
           )}
+
+          {hud.phase === 'playing' &&
+            hud.openingPenaltyRatio > 0.05 &&
+            hud.prepStatusLabel && (
+              <span className="animate-alert-shake inline-flex items-center gap-1 border-2 border-[#2B3A42] bg-[#FFF4E6] px-2.5 py-0.5 text-xs font-black text-[#D9480F]">
+                {hud.prepStatusLabel}
+              </span>
+            )}
 
           {hud.needStepForward && (
             <span className="animate-alert-shake inline-flex items-center gap-1 border-2 border-[#2B3A42] bg-[#FFD43B] px-2.5 py-0.5 text-xs font-black text-[#2B3A42] shadow-[2px_2px_0_#2B3A42]">

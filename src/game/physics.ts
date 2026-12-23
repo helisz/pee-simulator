@@ -182,6 +182,7 @@ export interface EmitterParams {
   isDrunk: boolean;
   diseases?: DiseaseId[];
   pressureBoost?: number; // >= 1 during squeeze boost
+  openingJitterDeg?: number; // decaying opening inaccuracy from prep urgency status
   timeSec: number;
 }
 
@@ -344,6 +345,7 @@ export function computeLaunchVelocity(
     isDrunk,
     diseases,
     pressureBoost = 1,
+    openingJitterDeg = 0,
     timeSec,
   } = params;
 
@@ -386,6 +388,16 @@ export function computeLaunchVelocity(
     pressureBoost > 1.02 ? Math.sin(timeSec * 31) * 2.2 : 0;
   const squeezeWobbleYaw =
     pressureBoost > 1.02 ? Math.cos(timeSec * 27) * 1.6 : 0;
+  const openingPitch =
+    openingJitterDeg > 0.05
+      ? Math.sin(timeSec * 14.5) * openingJitterDeg +
+        (includeRandomJitter ? (Math.random() - 0.5) * openingJitterDeg * 0.6 : 0)
+      : 0;
+  const openingYaw =
+    openingJitterDeg > 0.05
+      ? Math.cos(timeSec * 11.2) * openingJitterDeg * 0.85 +
+        (includeRandomJitter ? (Math.random() - 0.5) * openingJitterDeg * 0.6 : 0)
+      : 0;
   const ageJitter =
     includeRandomJitter && age >= 65 ? (Math.random() - 0.5) * 3.0 : 0;
   const scatterPitch =
@@ -406,6 +418,7 @@ export function computeLaunchVelocity(
         ghostPitch +
         drunkOffset +
         squeezeWobblePitch +
+        openingPitch +
         ageJitter +
         dMod.pitchOffset +
         scatterPitch
@@ -417,6 +430,7 @@ export function computeLaunchVelocity(
     ghostYaw +
     drunkYawOffset +
     squeezeWobbleYaw +
+    openingYaw +
     dMod.yawOffset +
     scatterYaw;
 

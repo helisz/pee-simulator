@@ -64,6 +64,18 @@ export function App() {
 
   const isInActiveRound = hud.phase === 'aiming' || hud.phase === 'playing';
   const isPauseVisible = paused && isInActiveRound;
+  const isPrepFuseActive =
+    hud.phase === 'aiming' &&
+    !showBriefing &&
+    !showGenderSelect &&
+    !waitingToEnter &&
+    !isPauseVisible &&
+    !showLeaderboard &&
+    !showInputModal;
+
+  useEffect(() => {
+    engineRef.current?.setPrepFuseActive(isPrepFuseActive);
+  }, [isPrepFuseActive]);
 
   const handleConfirmBriefing = () => {
     if (assetsReady || engineRef.current?.isAssetsReady()) {

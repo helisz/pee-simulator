@@ -8,6 +8,7 @@ import type {
   HudSnapshot,
   LevelConfig,
   LevelRecord,
+  PrepStatusId,
   RimStain,
   StyleRank,
   SurfaceStain,
@@ -134,6 +135,14 @@ export class GameEngine {
   private sparkFlash = 0;
   private ripplePhase = 0;
 
+  // Prep phase 8s fuse & random urgency state
+  private prepFuseActive = false;
+  private prepTimeLeft = 8.0;
+  private readonly prepDurationSec = 8.0;
+  private prepStatus: PrepStatusId | null = null;
+  private openingPenaltyTimer = 0;
+  private openingPenaltyDuration = 3.2;
+
   // Squeeze pressure boost (risk/reward tail rescue)
   private squeezeActiveTimer = 0;
   private squeezeCooldown = 0;
@@ -248,7 +257,7 @@ export class GameEngine {
       this.upperArmSprite.visible = false;
       this.forearmSprite.anchor.set(0.181, 0.5);
       this.forearmSprite.visible = false;
-      this.handSprite.anchor.set(0.06, 0.38);
+      this.handSprite.anchor.set(0.16, 0.37);
       this.handSprite.visible = false;
 
       this.bgSprite.visible = false;
@@ -407,9 +416,51 @@ export class GameEngine {
     this.pushHudSnapshot();
   }
 
-  public beginFiring(): void {
+  public setPrepFuseActive(active: boolean): void {
+    this.prepFuseActive = active;
+  }
+
+  private getPrepStatusMeta(): {
+    label: string;
+    moveMult: number;
+    openingJitterDeg: number;
+  } {
+    switch (this.prepStatus) {
+      case 'URGENT_BLADDER':
+        return {
+          label: '尿急夹腿 · 移速↓ 开局抖动',
+          moveMult: 0.68,
+          openingJitterDeg: 6.2,
+        };
+      case 'LEG_TREMOR':
+        return {
+          label: '憋得腿抖 · 移速↓ 开局晃动',
+          moveMult: 0.78,
+          openingJitterDeg: 5.0,
+        };
+      case 'RUSH_JITTER':
+        return {
+          label: '心急手抖 · 碎步↑ 开局偏摆',
+          moveMult: 1.18,
+          openingJitterDeg: 5.6,
+        };
+      default:
+        return { label: '', moveMult: 1.0, openingJitterDeg: 0 };
+    }
+  }
+
+  public beginFiring(fromTimeout = false): void {
     if (this.phase !== 'aiming' || this.fireCountdown > 0) return;
     this.sound.unlock();
+    if (fromTimeout && !this.prepStatus) {
+      this.prepStatus = 'URGENT_BLADDER';
+    }
+    if (this.prepStatus) {
+      this.openingPenaltyDuration = fromTimeout ? 3.8 : 3.2;
+      this.openingPenaltyTimer = this.openingPenaltyDuration;
+    } else {
+      this.openingPenaltyTimer = 0;
+    }
     this.fireCountdown = 1.0;
     this.sound.playCountdownTick(false);
     this.mousePitchTarget = null;
@@ -634,6 +685,18 @@ export class GameEngine {
     this.silentZoneTimer = 0;
     this.impactShake = 0;
 
+    // 8s prep fuse & random prep urgency status
+    this.prepTimeLeft = this.prepDurationSec;
+    this.openingPenaltyTimer = 0;
+    this.openingPenaltyDuration = 3.2;
+    const urgencyChance = this.level.levelId <= 1 ? 0.72 : 0.86;
+    if (Math.random() < urgencyChance) {
+      const pool: PrepStatusId[] = ['URGENT_BLADDER', 'LEG_TREMOR', 'RUSH_JITTER'];
+      this.prepStatus = pool[Math.floor(Math.random() * pool.length)];
+    } else {
+      this.prepStatus = null;
+    }
+
     this.shiverActiveTimer = 0;
     this.shiverCooldown = this.level.env.temperature <= 0 ? 2.4 : 4.5;
     // Window ghost scare: L2+, ~34% chance once per round between 30%-72% drained
@@ -738,7 +801,9 @@ export class GameEngine {
     this.impactShake = Math.max(0, this.impactShake - dt * 5.5);
 
     if (this.phase === 'aiming') {
-      // Allow player to walk to find the optimal sweet-spot distance before firing (timer & bladder stay frozen)
+      // Allow player to walk to find the optimal sweet-spot distance before firing (bladder stays frozen)
+      const prepMeta = this.getPrepStatusMeta();
+      const moveSpeed = WORLD.playerMoveSpeed * prepMeta.moveMult;
       let moveX = this.joyMoveX;
       let moveZ = this.joyMoveZ;
       if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) moveX += 1;
@@ -752,14 +817,22 @@ export class GameEngine {
       }
       this.playerX = Math.max(
         WORLD.floorMinX,
-        Math.min(WORLD.floorMaxX, this.playerX + moveX * WORLD.playerMoveSpeed * dt)
+        Math.min(WORLD.floorMaxX, this.playerX + moveX * moveSpeed * dt)
       );
       this.playerZ = Math.max(
         WORLD.floorMinZ,
-        Math.min(WORLD.floorMaxZ, this.playerZ + moveZ * WORLD.playerMoveSpeed * dt)
+        Math.min(WORLD.floorMaxZ, this.playerZ + moveZ * moveSpeed * dt)
       );
 
       this.actualPitchDeg = this.playerPitchDeg;
+
+      // 8s prep fuse countdown (only ticks while player is in active prep view, not behind modals)
+      if (this.prepFuseActive && this.fireCountdown <= 0) {
+        this.prepTimeLeft = Math.max(0, this.prepTimeLeft - dt);
+        if (this.prepTimeLeft <= 0) {
+          this.beginFiring(true);
+        }
+      }
 
       if (this.fireCountdown > 0) {
         const prevStep = Math.ceil(this.fireCountdown * 3);
@@ -819,6 +892,7 @@ export class GameEngine {
     const isDrunk = env.traits.includes('DRUNK_SWAY');
 
     this.elapsedSec += dt;
+    this.openingPenaltyTimer = Math.max(0, this.openingPenaltyTimer - dt);
     this.styleMeter = Math.max(0, this.styleMeter - GAME_CONFIG.styleDecayPerSec * dt);
 
     // 2. Player movement (WASD + virtual joystick)
@@ -841,13 +915,22 @@ export class GameEngine {
       moveZ /= moveMag;
     }
 
+    // Blend prep urgency move speed back to normal as opening penalty fades
+    const openingRatio =
+      this.openingPenaltyDuration > 0
+        ? this.openingPenaltyTimer / this.openingPenaltyDuration
+        : 0;
+    const prepMeta = this.getPrepStatusMeta();
+    const moveSpeedMult = 1 + (prepMeta.moveMult - 1) * openingRatio;
+    const moveSpeed = WORLD.playerMoveSpeed * moveSpeedMult;
+
     this.playerX = Math.max(
       WORLD.floorMinX,
-      Math.min(WORLD.floorMaxX, this.playerX + moveX * WORLD.playerMoveSpeed * dt)
+      Math.min(WORLD.floorMaxX, this.playerX + moveX * moveSpeed * dt)
     );
     this.playerZ = Math.max(
       WORLD.floorMinZ,
-      Math.min(WORLD.floorMaxZ, this.playerZ + moveZ * WORLD.playerMoveSpeed * dt)
+      Math.min(WORLD.floorMaxZ, this.playerZ + moveZ * moveSpeed * dt)
     );
 
     // 3. Aiming: mouse target or smooth keyboard assist + morning wood spring pull
@@ -970,6 +1053,7 @@ export class GameEngine {
           isDrunk,
           diseases: env.diseases,
           pressureBoost,
+          openingJitterDeg: prepMeta.openingJitterDeg * openingRatio,
           timeSec: this.timeSec,
         });
 
@@ -1803,6 +1887,14 @@ export class GameEngine {
       isFreezingEnv: env.temperature <= 0,
       isColdEnv: env.temperature <= 14,
       aimDistanceStatus: this.getAimDistanceInfo().status,
+      prepTimeLeft: Number(this.prepTimeLeft.toFixed(1)),
+      prepDuration: this.prepDurationSec,
+      prepStatus: this.prepStatus,
+      prepStatusLabel: this.getPrepStatusMeta().label,
+      openingPenaltyRatio:
+        this.phase === 'playing' && this.openingPenaltyDuration > 0
+          ? Math.max(0, Math.min(1, this.openingPenaltyTimer / this.openingPenaltyDuration))
+          : 0,
       squeezeCooldownRatio: Math.max(
         0,
         Math.min(1, this.squeezeCooldown / this.squeezeCooldownSec)
@@ -2043,7 +2135,7 @@ export class GameEngine {
         ctx.save();
         ctx.translate(wrPt.sx, wrPt.sy);
         ctx.rotate(-rig.handAngleRad);
-        ctx.drawImage(hImg, -hW * 0.06, -hH * 0.38, hW, hH);
+        ctx.drawImage(hImg, -hW * 0.16, -hH * 0.37, hW, hH);
         ctx.restore();
 
         // 3. Forearm (covers elbow cap & wrist cuff)
@@ -2600,9 +2692,10 @@ export class GameEngine {
       )
     );
 
-    // Hip-level stance: elbow tucked backward, forearm angled down-forward to the hip
-    const upperAngleDeg = -112 + t * 4;
-    const forearmAngleDeg = -58 + t * 16;
+    // Hip-level stance with natural wrist continuity:
+    // elbow stays tucked backward while forearm tracks pitch enough to avoid harsh wrist kinks
+    const upperAngleDeg = -114 - t * 6;
+    const forearmAngleDeg = -46 + t * 62;
     const handAngleDeg = this.actualPitchDeg;
 
     const upperAngleRad = (upperAngleDeg * Math.PI) / 180;
@@ -2610,7 +2703,7 @@ export class GameEngine {
     const handAngleRad = (handAngleDeg * Math.PI) / 180;
 
     const upperLen = isElder ? 0.275 : 0.29;
-    const forearmLen = isElder ? 0.255 : 0.265;
+    const forearmLen = isElder ? 0.262 : 0.275;
 
     const elbow = {
       x: shoulder.x + Math.cos(upperAngleRad) * upperLen,
@@ -2649,16 +2742,25 @@ export class GameEngine {
 
   private getEmitterWorldPos(): { x: number; y: number; z: number } {
     const rig = this.getArmRigWorld();
-    const tipDist = this.textures || this.fallbackImages ? 0.41 : 0.24;
-    const horiz = Math.cos(rig.handAngleRad) * tipDist;
-    const yawRad = Math.atan2(
-      WORLD.toiletCenterZ - rig.wrist.z,
-      WORLD.toiletCenterX - rig.wrist.x
-    );
+    const hasSprite = Boolean(this.textures || this.fallbackImages);
+    if (!hasSprite) {
+      return {
+        x: rig.wrist.x + Math.cos(rig.handAngleRad) * 0.24,
+        y: rig.wrist.y + Math.sin(rig.handAngleRad) * 0.24,
+        z: rig.wrist.z,
+      };
+    }
+    // Exact pixel-measured offset from handSprite anchor (0.16, 0.37) to flashlight lens center (0.975, 0.503)
+    // handSprite is rendered at width=87*s px, height=28.27*s px, rotated by -handAngleRad in screen space
+    // -> Keep z = rig.wrist.z so project3D(emitter) lands dead-center on the flashlight lens!
+    const alongM = 0.3939;
+    const perpM = 0.0209;
+    const c = Math.cos(rig.handAngleRad);
+    const s = Math.sin(rig.handAngleRad);
     return {
-      x: rig.wrist.x + horiz * Math.cos(yawRad),
-      y: rig.wrist.y + Math.sin(rig.handAngleRad) * tipDist,
-      z: rig.wrist.z + horiz * Math.sin(yawRad),
+      x: rig.wrist.x + alongM * c + perpM * s,
+      y: rig.wrist.y + alongM * s - perpM * c,
+      z: rig.wrist.z,
     };
   }
 
@@ -3133,7 +3235,7 @@ export class GameEngine {
 
         const handScale = (87 * s) / Math.max(1, this.handSprite.texture.width);
         this.handSprite.scale.set(handScale);
-        this.handSprite.anchor.set(0.06, 0.38);
+        this.handSprite.anchor.set(0.16, 0.37);
         this.handSprite.x = wrPt.sx + jitterX;
         this.handSprite.y = wrPt.sy;
         this.handSprite.rotation = -rig.handAngleRad;

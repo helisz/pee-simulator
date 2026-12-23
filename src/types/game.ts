@@ -39,6 +39,8 @@ export interface DiseaseMeta {
 
 export type StyleRank = 'NONE' | 'F' | 'C' | 'B' | 'A' | 'S' | 'SS' | 'SSS';
 
+export type PrepStatusId = 'URGENT_BLADDER' | 'LEG_TREMOR' | 'RUSH_JITTER';
+
 export type InputMode = 'keyboard' | 'touch';
 
 export type GamePhase = 'title' | 'aiming' | 'playing' | 'cleared' | 'gameover';
@@ -164,6 +166,11 @@ export interface HudSnapshot {
   isFreezingEnv: boolean;
   isColdEnv: boolean;
   aimDistanceStatus: 'optimal' | 'too_close' | 'too_far';
+  prepTimeLeft: number; // 0..8s during aiming
+  prepDuration: number; // 8s fuse duration
+  prepStatus: PrepStatusId | null;
+  prepStatusLabel: string;
+  openingPenaltyRatio: number; // 0..1 decaying opening jitter when playing starts
   squeezeCooldownRatio: number; // 0 ready, 1 full cooldown
   squeezeActive: boolean;
   needStepForward: boolean;
