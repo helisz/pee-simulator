@@ -182,8 +182,8 @@ export class GameEngine {
   // Squeeze pressure boost (risk/reward tail rescue)
   private squeezeActiveTimer = 0;
   private squeezeCooldown = 0;
-  private readonly squeezeDurationSec = 0.9;
-  private readonly squeezeCooldownSec = 2.6;
+  private readonly squeezeDurationSec = 2.0;
+  private readonly squeezeCooldownSec = 4.2;
 
   // Shivering state
   private shiverCooldown = 4.5;
@@ -1184,8 +1184,12 @@ export class GameEngine {
       this.playerY = Math.max(0, this.playerY - 1.5 * dt);
     }
 
-    // 6. Emit particles
-    const drainRate = 1 / WORLD.drainDurationSec;
+    // 6. Emit particles (squeeze drains 3x faster and pushes player backward with recoil)
+    const isSqueezing = this.squeezeActiveTimer > 0;
+    if (isSqueezing) {
+      this.playerX = Math.max(WORLD.floorMinX, this.playerX - 0.18 * dt);
+    }
+    const drainRate = (1 / WORLD.drainDurationSec) * (isSqueezing ? 3.0 : 1.0);
     this.volumeRatio = Math.max(0, this.volumeRatio - drainRate * dt);
 
     const { x: emitterX, y: emitterY, z: emitterZ } = this.getEmitterWorldPos();
@@ -1223,8 +1227,9 @@ export class GameEngine {
           pressureBoost,
           openingJitterDeg:
             (prepMeta.openingJitterDeg > 0 ? prepMeta.openingJitterDeg : 4.5) *
-            openingRatio *
-            this.prepWaitPenaltyFactor,
+              openingRatio *
+              this.prepWaitPenaltyFactor +
+            (this.squeezeActiveTimer > 0 ? 2.4 : 0),
           timeSec: this.timeSec,
         });
 
