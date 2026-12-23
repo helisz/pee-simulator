@@ -10,6 +10,8 @@ import {
   Coins,
   Pause,
   Music,
+  Vibrate,
+  VibrateOff,
 } from 'lucide-react';
 import type { InputMode } from '../types/game';
 import { PaperPins } from './PaperPins';
@@ -19,6 +21,7 @@ interface PauseModalProps {
   inputMode: InputMode;
   muted: boolean;
   musicMuted: boolean;
+  vibrationEnabled: boolean;
   levelId: number;
   onResume: () => void;
   onRestart: () => void;
@@ -26,6 +29,7 @@ interface PauseModalProps {
   onOpenLeaderboard: () => void;
   onToggleMute: () => void;
   onToggleMusic: () => void;
+  onToggleVibration: () => void;
   onReturnHome: () => void;
 }
 
@@ -34,6 +38,7 @@ export function PauseModal({
   inputMode,
   muted,
   musicMuted,
+  vibrationEnabled,
   levelId,
   onResume,
   onRestart,
@@ -41,6 +46,7 @@ export function PauseModal({
   onOpenLeaderboard,
   onToggleMute,
   onToggleMusic,
+  onToggleVibration,
   onReturnHome,
 }: PauseModalProps) {
   return (
@@ -150,6 +156,20 @@ export function PauseModal({
               <Music className="h-4 w-4 shrink-0" />
             )}
             <span>{musicMuted ? '开启音乐' : '关闭音乐'}</span>
+          </button>
+
+          <button
+            id="btn-pause-vibration"
+            type="button"
+            onClick={onToggleVibration}
+            className="btn-paper col-span-2 flex h-11 w-full items-center justify-center gap-2 bg-[#FFFDF7] px-3 text-sm font-black text-[#2B3A42] hover:bg-[#F4F1E6]"
+          >
+            {vibrationEnabled ? (
+              <Vibrate className="h-4 w-4 shrink-0" />
+            ) : (
+              <VibrateOff className="h-4 w-4 shrink-0 text-[#FF5E3A]" />
+            )}
+            <span>{vibrationEnabled ? '关闭震动' : '开启震动'}</span>
           </button>
 
           <button

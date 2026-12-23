@@ -14,6 +14,8 @@ import {
   BookOpen,
   RefreshCw,
   Music,
+  Vibrate,
+  VibrateOff,
 } from 'lucide-react';
 import type { InputMode } from '../types/game';
 import { PaperPins } from './PaperPins';
@@ -23,11 +25,13 @@ interface StartOverlayProps {
   inputMode: InputMode;
   muted: boolean;
   musicMuted: boolean;
+  vibrationEnabled: boolean;
   onStart: () => void;
   onOpenLeaderboard: () => void;
   onOpenInputModal: () => void;
   onToggleMute: () => void;
   onToggleMusic: () => void;
+  onToggleVibration: () => void;
 }
 
 const BASE = import.meta.env.BASE_URL || '/';
@@ -37,11 +41,13 @@ export function StartOverlay({
   inputMode,
   muted,
   musicMuted,
+  vibrationEnabled,
   onStart,
   onOpenLeaderboard,
   onOpenInputModal,
   onToggleMute,
   onToggleMusic,
+  onToggleVibration,
 }: StartOverlayProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -211,6 +217,20 @@ export function StartOverlay({
                   <Music className="h-4 w-4 shrink-0" />
                 )}
                 <span>{musicMuted ? '开启音乐' : '关闭音乐'}</span>
+              </button>
+
+              <button
+                id="btn-home-vibration"
+                type="button"
+                onClick={onToggleVibration}
+                className="btn-paper col-span-2 flex h-11 w-full items-center justify-center gap-2 bg-[#FFFDF7] px-3 text-sm font-black text-[#2B3A42] hover:bg-[#F4F1E6]"
+              >
+                {vibrationEnabled ? (
+                  <Vibrate className="h-4 w-4 shrink-0" />
+                ) : (
+                  <VibrateOff className="h-4 w-4 shrink-0 text-[#FF5E3A]" />
+                )}
+                <span>{vibrationEnabled ? '关闭震动' : '开启震动'}</span>
               </button>
 
               <div

@@ -115,6 +115,23 @@ export class GameEngine {
   private originY = 580;
   private renderScale = 1;
 
+  // Dynamic portrait-only camera (smooth zoom 1.0x..1.6x + bounded pan)
+  private camZoom = 1;
+  private camX = 0;
+  private camY = 0;
+
+  // Haptic miss feedback (persisted)
+  private vibrationEnabled = (() => {
+    try {
+      return typeof window !== 'undefined'
+        ? window.localStorage.getItem('golden_arc_vibration') !== '0'
+        : true;
+    } catch {
+      return true;
+    }
+  })();
+  private lastVibrateAt = 0;
+
   // Game state
   private level: LevelConfig = createStarterLevel();
   private phase: GamePhase = 'title';
@@ -578,6 +595,37 @@ export class GameEngine {
     this.pushHudSnapshot();
   }
 
+  public toggleVibration(): void {
+    this.vibrationEnabled = !this.vibrationEnabled;
+    try {
+      window.localStorage.setItem(
+        'golden_arc_vibration',
+        this.vibrationEnabled ? '1' : '0'
+      );
+    } catch {
+      // Ignore storage quota / privacy mode errors
+    }
+    if (this.vibrationEnabled) {
+      this.triggerMissVibrate(25, true);
+    }
+    this.pushHudSnapshot();
+  }
+
+  private triggerMissVibrate(ms = 28, force = false): void {
+    if (!this.vibrationEnabled) return;
+    if (typeof navigator === 'undefined' || typeof navigator.vibrate !== 'function') {
+      return;
+    }
+    const now = performance.now();
+    if (!force && now - this.lastVibrateAt < 160) return;
+    this.lastVibrateAt = now;
+    try {
+      navigator.vibrate(ms);
+    } catch {
+      // Ignore if vibration blocked by browser policy
+    }
+  }
+
   public setVirtualMove(mx: number, mz: number): void {
     this.joyMoveX = Math.max(-1, Math.min(1, mx));
     this.joyMoveZ = Math.max(-1, Math.min(1, mz));
@@ -719,6 +767,9 @@ export class GameEngine {
     this.missDropTimer = 0;
     this.isForkActive = false;
     this.lastHitTimeSec = -999;
+    this.camZoom = 1;
+    this.camX = 0;
+    this.camY = 0;
     this.cleanliness = 100;
     this.ceilingHits = 0;
     this.hitsPerfect = 0;
@@ -928,12 +979,65 @@ export class GameEngine {
       }
     }
 
+    this.updateCamera(dt);
     this.render();
 
     this.hudEmitAccumulator += dt;
     if (this.hudEmitAccumulator >= 0.08) {
       this.hudEmitAccumulator = 0;
       this.pushHudSnapshot();
+    }
+  }
+
+  private updateCamera(dt: number): void {
+    const isPortrait = this.viewH > this.viewW;
+    const isActive = this.phase === 'aiming' || this.phase === 'playing';
+    let targetZoom = 1;
+    let targetX = 0;
+    let targetY = 0;
+
+    if (isPortrait && isActive) {
+      // Smoothly zoom 1.0x (farthest left) -> 1.6x (closest to toilet)
+      const normX = Math.max(
+        0,
+        Math.min(
+          1,
+          (this.playerX - WORLD.floorMinX) /
+            Math.max(0.1, WORLD.floorMaxX - WORLD.floorMinX)
+        )
+      );
+      targetZoom = 1 + Math.pow(normX, 0.92) * 0.6;
+
+      // Focus midpoint slightly weighted toward player (55% player / 45% toilet)
+      const midX = this.playerX * 0.55 + WORLD.toiletCenterX * 0.45;
+      const midZ = this.playerZ * 0.55 + WORLD.toiletCenterZ * 0.45;
+      const focusPt = this.proj(midX, 0.92, midZ);
+
+      // Move up slightly when player walks toward back wall (-z)
+      const upShift = Math.max(0, (0.6 - this.playerZ) / 1.35) * this.viewH * 0.055;
+      const screenTargetX = this.viewW * 0.5;
+      const screenTargetY = this.viewH * 0.46 - upShift;
+
+      targetX = screenTargetX - focusPt.sx * targetZoom;
+      targetY = screenTargetY - focusPt.sy * targetZoom;
+
+      // Clamp to viewport bounds so cover-scaled background never exposes blank edges
+      const minX = this.viewW * (1 - targetZoom);
+      const minY = this.viewH * (1 - targetZoom);
+      targetX = Math.max(minX, Math.min(0, targetX));
+      targetY = Math.max(minY, Math.min(0, targetY));
+    }
+
+    const blend = Math.min(1, dt * 4.5);
+    this.camZoom += (targetZoom - this.camZoom) * blend;
+    this.camX += (targetX - this.camX) * blend;
+    this.camY += (targetY - this.camY) * blend;
+
+    // Snap cleanly when near rest state
+    if (Math.abs(this.camZoom - 1) < 0.001 && !isActive) {
+      this.camZoom = 1;
+      this.camX = 0;
+      this.camY = 0;
     }
   }
 
@@ -1570,6 +1674,7 @@ export class GameEngine {
         0,
         this.cleanliness - WORLD.cleanlinessLossRim * this.getCleanLossFactor()
       );
+      this.triggerMissVibrate(32);
     } else {
       this.hitThisStep = true;
     }
@@ -1619,6 +1724,7 @@ export class GameEngine {
         0,
         this.cleanliness - WORLD.cleanlinessLossCeiling * 0.7 * this.getCleanLossFactor()
       );
+      this.triggerMissVibrate(28);
     } else {
       this.hitThisStep = true;
     }
@@ -1668,6 +1774,7 @@ export class GameEngine {
         0,
         this.cleanliness - WORLD.cleanlinessLossRim * this.getCleanLossFactor()
       );
+      this.triggerMissVibrate(30);
     } else {
       this.hitThisStep = true;
     }
@@ -1707,6 +1814,7 @@ export class GameEngine {
         0,
         this.cleanliness - WORLD.cleanlinessLossFloor * this.getCleanLossFactor()
       );
+      this.triggerMissVibrate(26);
     } else {
       this.hitThisStep = true;
     }
@@ -2017,6 +2125,7 @@ export class GameEngine {
       },
       muted: this.sound.isMuted(),
       musicMuted: this.sound.isMusicMuted(),
+      vibrationEnabled: this.vibrationEnabled,
     });
   }
 
@@ -2049,6 +2158,10 @@ export class GameEngine {
     ctx.clearRect(0, 0, this.viewW, this.viewH);
     ctx.fillStyle = '#e4f1ec';
     ctx.fillRect(0, 0, this.viewW, this.viewH);
+
+    ctx.save();
+    ctx.translate(this.camX, this.camY);
+    ctx.scale(this.camZoom, this.camZoom);
 
     // Back wall / WebP planet scene
     const bgImg = this.fallbackImages
@@ -2459,6 +2572,8 @@ export class GameEngine {
       const poly = getTeardropPoints(pt.sx, pt.sy, svx, svy, sp.size * s * (0.65 + 0.35 * alpha));
       drawPoly2D(poly, urinePal.cssSplash(alpha), `rgba(43, 58, 66, ${alpha * 0.42})`, 1.15 * s);
     }
+
+    ctx.restore();
   }
 
   private renderWindowGhost(
@@ -3853,15 +3968,17 @@ export class GameEngine {
     const env = this.level.env;
     const s = this.renderScale;
 
-    // Subtle Jupiter high-gravity impact shake on world layer
+    // Apply dynamic portrait camera transform + Jupiter high-gravity impact shake
+    let shakeX = 0;
+    let shakeY = 0;
     if (this.impactShake > 0.02) {
       const mag = this.impactShake * 3.2 * s;
-      this.worldLayer.x = (Math.random() - 0.5) * mag;
-      this.worldLayer.y = (Math.random() - 0.5) * mag;
-    } else if (this.worldLayer.x !== 0 || this.worldLayer.y !== 0) {
-      this.worldLayer.x = 0;
-      this.worldLayer.y = 0;
+      shakeX = (Math.random() - 0.5) * mag;
+      shakeY = (Math.random() - 0.5) * mag;
     }
+    this.worldLayer.scale.set(this.camZoom);
+    this.worldLayer.x = this.camX + shakeX;
+    this.worldLayer.y = this.camY + shakeY;
 
     // Electric sparks when ceiling lamp hit
     if (this.sparkFlash > 0.05) {
@@ -3904,13 +4021,18 @@ export class GameEngine {
       }
     }
 
-    // Frost vignette when cold / freezing (GDD L54)
+    // Frost vignette mapped back into screen viewport coordinates so zoom never clips it
+    const invZ = 1 / Math.max(0.1, this.camZoom);
+    const vx = -this.camX * invZ;
+    const vy = -this.camY * invZ;
+    const vw = this.viewW * invZ;
+    const vh = this.viewH * invZ;
     if (env.temperature <= 0) {
-      g.rect(0, 0, this.viewW, this.viewH)
-        .stroke({ color: 0xd0ebff, width: 24, alpha: 0.42 });
+      g.rect(vx, vy, vw, vh)
+        .stroke({ color: 0xd0ebff, width: 24 * invZ, alpha: 0.42 });
     } else if (env.temperature <= 14) {
-      g.rect(0, 0, this.viewW, this.viewH)
-        .stroke({ color: 0xe7f5ff, width: 12, alpha: 0.26 });
+      g.rect(vx, vy, vw, vh)
+        .stroke({ color: 0xe7f5ff, width: 12 * invZ, alpha: 0.26 });
     }
   }
 }

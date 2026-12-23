@@ -209,11 +209,13 @@ export function App() {
           inputMode={inputMode}
           muted={hud.muted}
           musicMuted={hud.musicMuted}
+          vibrationEnabled={hud.vibrationEnabled}
           onStart={() => setShowGenderSelect(true)}
           onOpenLeaderboard={() => setShowLeaderboard(true)}
           onOpenInputModal={() => setShowInputModal(true)}
           onToggleMute={() => engineRef.current?.toggleMute()}
           onToggleMusic={() => engineRef.current?.toggleMusic()}
+          onToggleVibration={() => engineRef.current?.toggleVibration()}
         />
       )}
 
@@ -276,6 +278,7 @@ export function App() {
           inputMode={inputMode}
           muted={hud.muted}
           musicMuted={hud.musicMuted}
+          vibrationEnabled={hud.vibrationEnabled}
           levelId={hud.levelId}
           onResume={() => engineRef.current?.setPaused(false)}
           onRestart={() => {
@@ -286,6 +289,7 @@ export function App() {
           onOpenLeaderboard={() => setShowLeaderboard(true)}
           onToggleMute={() => engineRef.current?.toggleMute()}
           onToggleMusic={() => engineRef.current?.toggleMusic()}
+          onToggleVibration={() => engineRef.current?.toggleVibration()}
           onReturnHome={() => {
             engineRef.current?.setPaused(false);
             setShowBriefing(false);

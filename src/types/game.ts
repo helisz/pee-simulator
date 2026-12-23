@@ -188,4 +188,5 @@ export interface HudSnapshot {
   incident: IncidentSnapshot;
   muted: boolean;
   musicMuted: boolean;
+  vibrationEnabled: boolean;
 }
