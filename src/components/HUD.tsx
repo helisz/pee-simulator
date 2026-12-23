@@ -23,6 +23,70 @@ interface HUDProps {
   onOpenPause: () => void;
 }
 
+function ProgressSplashTip({
+  pct,
+  draining,
+  boosted,
+  compact = false,
+}: {
+  pct: number;
+  draining: boolean;
+  boosted: boolean;
+  compact?: boolean;
+}) {
+  if (pct <= 1) return null;
+  const scaleClass = !draining
+    ? 'scale-75 opacity-80'
+    : boosted
+    ? compact
+      ? 'scale-110'
+      : 'scale-125'
+    : compact
+    ? 'scale-90'
+    : 'scale-105';
+
+  return (
+    <div
+      aria-hidden
+      className={`pointer-events-none absolute top-1/2 z-20 -translate-y-1/2 transition-[left] duration-75 ${scaleClass}`}
+      style={{ left: `${pct}%` }}
+    >
+      {/* Glowing Splash Crown */}
+      <svg
+        viewBox="0 0 44 48"
+        className={`h-11 w-10 drop-shadow-[0_0_6px_rgba(255,212,59,0.9)] ${
+          draining ? 'animate-splash-crown' : '-translate-x-1/2 -translate-y-1/2'
+        }`}
+        style={!draining ? { transform: 'translate(-50%, -50%)' } : undefined}
+      >
+        <path
+          d="M16 4 C22 10, 26 6, 32 2 C30 12, 37 14, 42 18 C34 22, 38 27, 42 32 C34 33, 30 38, 32 45 C25 40, 20 42, 16 46 C15 36, 10 34, 12 24 C10 15, 15 12, 16 4 Z"
+          fill="#FFE800"
+          stroke="#2B3A42"
+          strokeWidth="2.4"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M18 11 C22 15, 26 12, 30 10 C27 17, 33 19, 36 23 C30 25, 32 30, 34 34 C28 33, 24 35, 21 38 C20 30, 17 28, 18 22 C17 17, 18 14, 18 11 Z"
+          fill="#FFF9DB"
+        />
+      </svg>
+
+      {/* Flying Splash Droplets */}
+      {draining && (
+        <div className="absolute left-0 top-0">
+          <span className="splash-drop-1 absolute -left-1 -top-2 h-3 w-3 rounded-full border-2 border-[#2B3A42] bg-[#FFE800]" />
+          <span className="splash-drop-2 absolute left-0 -top-1 h-2.5 w-2.5 rounded-full border-[1.5px] border-[#2B3A42] bg-[#FFF3BF]" />
+          <span className="splash-drop-3 absolute left-1 top-0 h-3.5 w-2.5 rounded-full border-2 border-[#2B3A42] bg-[#FFD43B]" />
+          <span className="splash-drop-4 absolute left-0 top-1 h-2.5 w-2.5 rounded-full border-[1.5px] border-[#2B3A42] bg-[#FFE800]" />
+          <span className="splash-drop-5 absolute -left-1 top-1.5 h-2.5 w-2.5 rounded-full border-[1.5px] border-[#2B3A42] bg-[#FFF9DB]" />
+          <span className="splash-drop-6 absolute -left-2 -top-1.5 h-2 w-2 rounded-full border-[1.5px] border-[#2B3A42] bg-[#FFE800]" />
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function HUD({ hud, onOpenPause }: HUDProps) {
   const [isFullscreen, setIsFullscreen] = useState(false);
   const prevScoreRef = useRef(hud.score);
@@ -120,25 +184,20 @@ export function HUD({ hud, onOpenPause }: HUDProps) {
         {/* Top-Center: Rounded Shaking Liquid Volume Bar (desktop) + bottom-left xxxx pts */}
         <div className="hidden flex-col items-center gap-1 sm:flex">
           <div className={isDraining ? 'animate-drain-shake' : ''}>
-            <div className="relative h-7 w-56 overflow-hidden rounded-full border-[3px] border-[#2B3A42] bg-[#FFFDF7] shadow-[3px_3px_0_rgba(43,58,66,0.22)] md:h-8 md:w-80">
-              <div
-                className="relative h-full rounded-full transition-[width] duration-75"
-                style={{ width: `${volumePct}%`, background: liquidGradient }}
-              >
-                <div className="pointer-events-none absolute inset-x-1 top-1 h-1.5 rounded-full bg-white/45" />
-                {volumePct > 1 && (
-                  <div
-                    className={`pointer-events-none absolute right-0 top-0 h-full w-4 ${
-                      isDraining ? 'animate-liquid-tip' : ''
-                    }`}
-                    style={{
-                      background:
-                        'radial-gradient(circle at center, #FFFFFF 0%, #FFE800 50%, rgba(255,232,0,0) 100%)',
-                      boxShadow: '0 0 14px 4px rgba(255, 232, 0, 0.85)',
-                    }}
-                  />
-                )}
+            <div className="relative h-7 w-56 rounded-full border-[3px] border-[#2B3A42] bg-[#FFFDF7] shadow-[3px_3px_0_rgba(43,58,66,0.22)] md:h-8 md:w-80">
+              <div className="absolute inset-0 overflow-hidden rounded-full">
+                <div
+                  className="relative h-full rounded-full transition-[width] duration-75"
+                  style={{ width: `${volumePct}%`, background: liquidGradient }}
+                >
+                  <div className="pointer-events-none absolute inset-x-1 top-1 h-1.5 rounded-full bg-white/45" />
+                </div>
               </div>
+              <ProgressSplashTip
+                pct={volumePct}
+                draining={isDraining}
+                boosted={hud.squeezeActive}
+              />
             </div>
           </div>
 
@@ -233,25 +292,21 @@ export function HUD({ hud, onOpenPause }: HUDProps) {
       {/* Mobile Rounded Liquid Progress Bar + bottom-left xxxx pts */}
       <div className="flex flex-col gap-1 sm:hidden">
         <div className={isDraining ? 'animate-drain-shake' : ''}>
-          <div className="relative h-5 w-full overflow-hidden rounded-full border-2 border-[#2B3A42] bg-[#FFFDF7]">
-            <div
-              className="relative h-full rounded-full transition-[width] duration-75"
-              style={{ width: `${volumePct}%`, background: liquidGradient }}
-            >
-              <div className="pointer-events-none absolute inset-x-1 top-0.5 h-1 rounded-full bg-white/45" />
-              {volumePct > 1 && (
-                <div
-                  className={`pointer-events-none absolute right-0 top-0 h-full w-3 ${
-                    isDraining ? 'animate-liquid-tip' : ''
-                  }`}
-                  style={{
-                    background:
-                      'radial-gradient(circle at center, #FFFFFF 0%, #FFE800 55%, rgba(255,232,0,0) 100%)',
-                    boxShadow: '0 0 10px 3px rgba(255, 232, 0, 0.85)',
-                  }}
-                />
-              )}
+          <div className="relative h-5 w-full rounded-full border-2 border-[#2B3A42] bg-[#FFFDF7]">
+            <div className="absolute inset-0 overflow-hidden rounded-full">
+              <div
+                className="relative h-full rounded-full transition-[width] duration-75"
+                style={{ width: `${volumePct}%`, background: liquidGradient }}
+              >
+                <div className="pointer-events-none absolute inset-x-1 top-0.5 h-1 rounded-full bg-white/45" />
+              </div>
             </div>
+            <ProgressSplashTip
+              pct={volumePct}
+              draining={isDraining}
+              boosted={hud.squeezeActive}
+              compact
+            />
           </div>
         </div>
         <div className="flex items-center justify-between gap-2 pl-4 pr-1">

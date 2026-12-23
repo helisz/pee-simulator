@@ -417,7 +417,16 @@ export class GameEngine {
   }
 
   public setPrepFuseActive(active: boolean): void {
+    const wasActive = this.prepFuseActive;
     this.prepFuseActive = active;
+    if (
+      active &&
+      !wasActive &&
+      this.phase === 'aiming' &&
+      this.fireCountdown >= 0.99
+    ) {
+      this.sound.playCountdownTick(false);
+    }
   }
 
   private getPrepStatusMeta(): {
@@ -461,10 +470,10 @@ export class GameEngine {
     } else {
       this.openingPenaltyTimer = 0;
     }
-    this.fireCountdown = 1.0;
-    this.sound.playCountdownTick(false);
+    this.sound.playLaunch();
     this.mousePitchTarget = null;
     this.mouseYawTarget = null;
+    this.phase = 'playing';
     this.pushHudSnapshot();
   }
 
@@ -674,7 +683,7 @@ export class GameEngine {
     this.hitsGood = 0;
     this.hitsMiss = 0;
     this.elapsedSec = 0;
-    this.fireCountdown = 0;
+    this.fireCountdown = 1.0;
     this.emitAccumulator = 0;
     this.hitTextCooldown = 0;
     this.sparkFlash = 0;
@@ -826,25 +835,23 @@ export class GameEngine {
 
       this.actualPitchDeg = this.playerPitchDeg;
 
-      // 8s prep fuse countdown (only ticks while player is in active prep view, not behind modals)
-      if (this.prepFuseActive && this.fireCountdown <= 0) {
-        this.prepTimeLeft = Math.max(0, this.prepTimeLeft - dt);
-        if (this.prepTimeLeft <= 0) {
-          this.beginFiring(true);
-        }
-      }
-
-      if (this.fireCountdown > 0) {
+      // Phase A: Rapid 1s 3-2-1 countdown upon entering prep stage (only ticks while scene is visible)
+      if (this.prepFuseActive && this.fireCountdown > 0) {
         const prevStep = Math.ceil(this.fireCountdown * 3);
         this.fireCountdown = Math.max(0, this.fireCountdown - dt);
         const nextStep = Math.ceil(this.fireCountdown * 3);
         if (this.fireCountdown <= 0) {
-          this.sound.playLaunch();
-          this.phase = 'playing';
+          this.sound.playStart();
           this.pushHudSnapshot();
         } else if (nextStep !== prevStep) {
           this.sound.playCountdownTick(nextStep <= 1);
           this.pushHudSnapshot();
+        }
+      } else if (this.prepFuseActive && this.fireCountdown <= 0) {
+        // Phase B: 8s burning fuse countdown (can fire early anytime or auto-starts at 0)
+        this.prepTimeLeft = Math.max(0, this.prepTimeLeft - dt);
+        if (this.prepTimeLeft <= 0) {
+          this.beginFiring(true);
         }
       }
     } else if (this.phase === 'playing') {
