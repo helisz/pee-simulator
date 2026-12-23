@@ -48,14 +48,14 @@ function ProgressSplashTip({
   return (
     <div
       aria-hidden
-      className={`pointer-events-none absolute top-1/2 z-20 -translate-y-1/2 transition-[left] duration-75 ${scaleClass}`}
+      className={`pointer-events-none absolute top-1/2 z-20 h-0 w-0 transition-[left] duration-75 ${scaleClass}`}
       style={{ left: `${pct}%` }}
     >
-      {/* Glowing Splash Crown */}
+      {/* Glowing Splash Crown centered dead-on (0, 0) */}
       <svg
         viewBox="0 0 44 48"
-        className={`h-11 w-10 drop-shadow-[0_0_6px_rgba(255,212,59,0.9)] ${
-          draining ? 'animate-splash-crown' : '-translate-x-1/2 -translate-y-1/2'
+        className={`absolute left-0 top-0 h-11 w-10 drop-shadow-[0_0_6px_rgba(255,212,59,0.9)] ${
+          draining ? 'animate-splash-crown' : ''
         }`}
         style={!draining ? { transform: 'translate(-50%, -50%)' } : undefined}
       >
@@ -72,15 +72,15 @@ function ProgressSplashTip({
         />
       </svg>
 
-      {/* Flying Splash Droplets */}
+      {/* Flying Splash Droplets originating from (0, 0) */}
       {draining && (
         <div className="absolute left-0 top-0">
-          <span className="splash-drop-1 absolute -left-1 -top-2 h-3 w-3 rounded-full border-2 border-[#2B3A42] bg-[#FFE800]" />
-          <span className="splash-drop-2 absolute left-0 -top-1 h-2.5 w-2.5 rounded-full border-[1.5px] border-[#2B3A42] bg-[#FFF3BF]" />
-          <span className="splash-drop-3 absolute left-1 top-0 h-3.5 w-2.5 rounded-full border-2 border-[#2B3A42] bg-[#FFD43B]" />
-          <span className="splash-drop-4 absolute left-0 top-1 h-2.5 w-2.5 rounded-full border-[1.5px] border-[#2B3A42] bg-[#FFE800]" />
-          <span className="splash-drop-5 absolute -left-1 top-1.5 h-2.5 w-2.5 rounded-full border-[1.5px] border-[#2B3A42] bg-[#FFF9DB]" />
-          <span className="splash-drop-6 absolute -left-2 -top-1.5 h-2 w-2 rounded-full border-[1.5px] border-[#2B3A42] bg-[#FFE800]" />
+          <span className="splash-drop-1 absolute -left-1.5 -top-1.5 h-3 w-3 rounded-full border-2 border-[#2B3A42] bg-[#FFE800]" />
+          <span className="splash-drop-2 absolute -left-1 -top-1 h-2.5 w-2.5 rounded-full border-[1.5px] border-[#2B3A42] bg-[#FFF3BF]" />
+          <span className="splash-drop-3 absolute -left-1 -top-1.5 h-3.5 w-2.5 rounded-full border-2 border-[#2B3A42] bg-[#FFD43B]" />
+          <span className="splash-drop-4 absolute -left-1 -top-1 h-2.5 w-2.5 rounded-full border-[1.5px] border-[#2B3A42] bg-[#FFE800]" />
+          <span className="splash-drop-5 absolute -left-1.5 -top-1 h-2.5 w-2.5 rounded-full border-[1.5px] border-[#2B3A42] bg-[#FFF9DB]" />
+          <span className="splash-drop-6 absolute -left-1.5 -top-1.5 h-2 w-2 rounded-full border-[1.5px] border-[#2B3A42] bg-[#FFE800]" />
         </div>
       )}
     </div>
@@ -182,7 +182,7 @@ export function HUD({ hud, onOpenPause }: HUDProps) {
         </div>
 
         {/* Top-Center: Rounded Shaking Liquid Volume Bar (desktop) + bottom-left xxxx pts */}
-        <div className="hidden flex-col items-center gap-1 sm:flex">
+        <div className="mt-3 hidden flex-col items-center gap-1 sm:flex">
           <div className={isDraining ? 'animate-drain-shake' : ''}>
             <div className="relative h-7 w-56 rounded-full border-[3px] border-[#2B3A42] bg-[#FFFDF7] shadow-[3px_3px_0_rgba(43,58,66,0.22)] md:h-8 md:w-80">
               <div className="absolute inset-0 overflow-hidden rounded-full">
@@ -290,7 +290,7 @@ export function HUD({ hud, onOpenPause }: HUDProps) {
       </div>
 
       {/* Mobile Rounded Liquid Progress Bar + bottom-left xxxx pts */}
-      <div className="flex flex-col gap-1 sm:hidden">
+      <div className="mt-2.5 flex flex-col gap-1 sm:hidden">
         <div className={isDraining ? 'animate-drain-shake' : ''}>
           <div className="relative h-5 w-full rounded-full border-2 border-[#2B3A42] bg-[#FFFDF7]">
             <div className="absolute inset-0 overflow-hidden rounded-full">
@@ -617,27 +617,59 @@ export function HUD({ hud, onOpenPause }: HUDProps) {
           );
         })()}
 
-      {/* Rapid 1s 3-2-1 Pre-Fire Countdown Stamp */}
+      {/* Prep Phase Intro ("准备阶段") -> Rapid 1s 3-2-1 Countdown Stamp */}
       {hud.phase === 'aiming' &&
         hud.fireCountdown > 0 &&
         (() => {
+          const isPrepTitle = hud.fireCountdown > 1.0;
           const num = Math.max(1, Math.min(3, Math.ceil(hud.fireCountdown * 3)));
           return (
             <div className="pointer-events-none fixed inset-0 z-30 flex items-center justify-center">
-              <div
-                key={num}
-                className="animate-dmc-pop text-8xl font-black italic leading-none sm:text-9xl"
-                style={{
-                  color: num === 1 ? '#FF5E3A' : '#FFE800',
-                  WebkitTextStroke: '4px #2B3A42',
-                  textShadow: '6px 6px 0 #2B3A42',
-                }}
-              >
-                {num}
-              </div>
+              {isPrepTitle ? (
+                <div
+                  key="prep-title"
+                  className="animate-dmc-pop text-6xl font-black italic leading-none tracking-wider sm:text-8xl"
+                  style={{
+                    color: '#FFE800',
+                    WebkitTextStroke: '3.5px #2B3A42',
+                    textShadow: '6px 6px 0 #2B3A42',
+                  }}
+                >
+                  准备阶段
+                </div>
+              ) : (
+                <div
+                  key={num}
+                  className="animate-dmc-pop text-8xl font-black italic leading-none sm:text-9xl"
+                  style={{
+                    color: num === 1 ? '#FF5E3A' : '#FFE800',
+                    WebkitTextStroke: '4px #2B3A42',
+                    textShadow: '6px 6px 0 #2B3A42',
+                  }}
+                >
+                  {num}
+                </div>
+              )}
             </div>
           );
         })()}
+
+      {/* Launch ("发射") Big Comic Stamp right after firing starts */}
+      {hud.launchBannerActive && (
+        <div className="pointer-events-none fixed inset-0 z-30 flex items-center justify-center">
+          <div
+            key="launch-stamp"
+            className="animate-dmc-pop text-7xl font-black italic leading-none tracking-widest sm:text-9xl"
+            style={{
+              color: '#FF5E3A',
+              WebkitTextStroke: '4px #2B3A42',
+              textShadow: '6px 6px 0 #2B3A42',
+            }}
+          >
+            发射
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -142,6 +142,7 @@ export class GameEngine {
   private prepStatus: PrepStatusId | null = null;
   private openingPenaltyTimer = 0;
   private openingPenaltyDuration = 3.2;
+  private launchBannerTimer = 0;
 
   // Squeeze pressure boost (risk/reward tail rescue)
   private squeezeActiveTimer = 0;
@@ -423,9 +424,9 @@ export class GameEngine {
       active &&
       !wasActive &&
       this.phase === 'aiming' &&
-      this.fireCountdown >= 0.99
+      this.fireCountdown >= 1.5
     ) {
-      this.sound.playCountdownTick(false);
+      this.sound.playStart();
     }
   }
 
@@ -470,6 +471,7 @@ export class GameEngine {
     } else {
       this.openingPenaltyTimer = 0;
     }
+    this.launchBannerTimer = 0.65;
     this.sound.playLaunch();
     this.mousePitchTarget = null;
     this.mouseYawTarget = null;
@@ -683,7 +685,8 @@ export class GameEngine {
     this.hitsGood = 0;
     this.hitsMiss = 0;
     this.elapsedSec = 0;
-    this.fireCountdown = 1.0;
+    this.fireCountdown = 1.55;
+    this.launchBannerTimer = 0;
     this.emitAccumulator = 0;
     this.hitTextCooldown = 0;
     this.sparkFlash = 0;
@@ -808,6 +811,7 @@ export class GameEngine {
     this.squeezeCooldown = Math.max(0, this.squeezeCooldown - dt);
     this.silentZoneTimer = Math.max(0, this.silentZoneTimer - dt);
     this.impactShake = Math.max(0, this.impactShake - dt * 5.5);
+    this.launchBannerTimer = Math.max(0, this.launchBannerTimer - dt);
 
     if (this.phase === 'aiming') {
       // Allow player to walk to find the optimal sweet-spot distance before firing (bladder stays frozen)
@@ -835,11 +839,13 @@ export class GameEngine {
 
       this.actualPitchDeg = this.playerPitchDeg;
 
-      // Phase A: Rapid 1s 3-2-1 countdown upon entering prep stage (only ticks while scene is visible)
+      // Phase A: "准备阶段" (1.55 -> 1.0) then rapid 1s 3-2-1 (1.0 -> 0) upon entering prep stage
       if (this.prepFuseActive && this.fireCountdown > 0) {
-        const prevStep = Math.ceil(this.fireCountdown * 3);
+        const prevStep =
+          this.fireCountdown > 1.0 ? 4 : Math.ceil(this.fireCountdown * 3);
         this.fireCountdown = Math.max(0, this.fireCountdown - dt);
-        const nextStep = Math.ceil(this.fireCountdown * 3);
+        const nextStep =
+          this.fireCountdown > 1.0 ? 4 : Math.ceil(this.fireCountdown * 3);
         if (this.fireCountdown <= 0) {
           this.sound.playStart();
           this.pushHudSnapshot();
@@ -1902,6 +1908,7 @@ export class GameEngine {
         this.phase === 'playing' && this.openingPenaltyDuration > 0
           ? Math.max(0, Math.min(1, this.openingPenaltyTimer / this.openingPenaltyDuration))
           : 0,
+      launchBannerActive: this.phase === 'playing' && this.launchBannerTimer > 0,
       squeezeCooldownRatio: Math.max(
         0,
         Math.min(1, this.squeezeCooldown / this.squeezeCooldownSec)

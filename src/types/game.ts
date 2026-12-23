@@ -171,6 +171,7 @@ export interface HudSnapshot {
   prepStatus: PrepStatusId | null;
   prepStatusLabel: string;
   openingPenaltyRatio: number; // 0..1 decaying opening jitter when playing starts
+  launchBannerActive: boolean; // brief "发射" stamp right after firing starts
   squeezeCooldownRatio: number; // 0 ready, 1 full cooldown
   squeezeActive: boolean;
   needStepForward: boolean;

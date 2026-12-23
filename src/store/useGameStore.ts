@@ -52,6 +52,7 @@ export const initialHudSnapshot: HudSnapshot = {
   prepStatus: null,
   prepStatusLabel: '',
   openingPenaltyRatio: 0,
+  launchBannerActive: false,
   squeezeCooldownRatio: 0,
   squeezeActive: false,
   needStepForward: false,
