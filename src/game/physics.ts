@@ -494,7 +494,8 @@ export function predictTrajectory(
   gravity: number,
   windZ: number,
   steps = 22,
-  stepDt = 0.04
+  stepDt = 0.04,
+  gravityScale = 1
 ): Array<{ x: number; y: number; z: number }> {
   const launch = computeLaunchVelocity(params, {
     allowCutoff: false,
@@ -511,12 +512,76 @@ export function predictTrajectory(
   let vz = launch.vz;
 
   for (let i = 0; i < steps; i++) {
-    vy -= gravity * stepDt;
-    vz += windZ * 0.35 * stepDt;
+    const prevX = x;
+    const prevY = y;
+    const prevZ = z;
+    vy -= gravity * gravityScale * stepDt;
+    vz += windZ * 0.35 * gravityScale * stepDt;
     x += vx * stepDt;
     y += vy * stepDt;
     z += vz * stepDt;
-    if (y < 0 || y > WORLD.ceilingY + 0.1 || x > WORLD.toiletTankX + 0.4) break;
+
+    // Truncate at ceiling
+    if (y > WORLD.ceilingY) break;
+    // Truncate at upright toilet lid / tank front face
+    if (prevX <= WORLD.toiletLidX && x > WORLD.toiletLidX) {
+      const denom = x - prevX;
+      const t = denom > 0.0001 ? (WORLD.toiletLidX - prevX) / denom : 0;
+      const hitY = prevY + (y - prevY) * t;
+      const hitZ = prevZ + (z - prevZ) * t;
+      if (
+        hitY >= WORLD.toiletRimY &&
+        hitY <= WORLD.toiletLidMaxY &&
+        Math.abs(hitZ - WORLD.toiletCenterZ) <= WORLD.toiletLidHalfZ
+      ) {
+        points.push({ x: WORLD.toiletLidX, y: hitY, z: hitZ });
+        break;
+      }
+    }
+    // Truncate at back wall or right wall
+    if (prevZ >= WORLD.backWallZ && z < WORLD.backWallZ && y > 0) {
+      const denom = prevZ - z;
+      const t = denom > 0.0001 ? (prevZ - WORLD.backWallZ) / denom : 0;
+      points.push({
+        x: prevX + (x - prevX) * t,
+        y: prevY + (y - prevY) * t,
+        z: WORLD.backWallZ,
+      });
+      break;
+    }
+    if (prevX <= WORLD.rightWallX && x > WORLD.rightWallX && y > 0) {
+      const denom = x - prevX;
+      const t = denom > 0.0001 ? (WORLD.rightWallX - prevX) / denom : 0;
+      points.push({
+        x: WORLD.rightWallX,
+        y: prevY + (y - prevY) * t,
+        z: prevZ + (z - prevZ) * t,
+      });
+      break;
+    }
+    // Truncate at toilet water plane if descending into bowl zone
+    if (prevY >= WORLD.toiletWaterY && y < WORLD.toiletWaterY) {
+      const denom = prevY - y;
+      const t = denom > 0.0001 ? (prevY - WORLD.toiletWaterY) / denom : 0;
+      const hitX = prevX + (x - prevX) * t;
+      const hitZ = prevZ + (z - prevZ) * t;
+      if (
+        isInsideEllipse(
+          hitX,
+          hitZ,
+          WORLD.toiletCenterX,
+          WORLD.toiletCenterZ,
+          WORLD.toiletRimRx,
+          WORLD.toiletRimRz
+        )
+      ) {
+        points.push({ x: hitX, y: WORLD.toiletWaterY, z: hitZ });
+        break;
+      }
+    }
+    // Truncate at floor
+    if (y < 0) break;
+
     points.push({ x, y, z });
   }
   return points;

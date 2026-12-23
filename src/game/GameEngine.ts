@@ -935,18 +935,7 @@ export class GameEngine {
         });
 
         if (launch) {
-          // Only during MORNING_WOOD:
-          // - first 5% drained (volumeRatio > 0.95): straight jet (gravityScale = 0)
-          // - 5%..10% drained (0.90 < volumeRatio <= 0.95): smoothly ease to normal parabola (0 -> 1)
-          // - after 10% drained (volumeRatio <= 0.90): full parabola (gravityScale = 1)
-          let gravityScale = 1;
-          if (isMorningWood) {
-            if (this.volumeRatio > 0.95) {
-              gravityScale = 0;
-            } else if (this.volumeRatio > 0.90) {
-              gravityScale = (0.95 - this.volumeRatio) / 0.05;
-            }
-          }
+          const gravityScale = this.getGravityScale(isMorningWood);
           this.actualPitchDeg = launch.finalPitchDeg;
           this.emittedCount++;
           const baseRadius =
@@ -1941,12 +1930,14 @@ export class GameEngine {
           isShivering: this.shiverActiveTimer > 0,
           hasBifurcation: env.traits.includes('BIFURCATION') || isOldLegend,
           isDrunk: env.traits.includes('DRUNK_SWAY'),
+          diseases: env.diseases,
           timeSec: this.timeSec,
         },
         wobbleGravity,
         env.windSpeed,
         isAiming ? 26 : 20,
-        0.042
+        0.042,
+        this.getGravityScale(isMorningWood)
       );
       const outOfSweet = isAiming && distInfo.status !== 'optimal';
       const fade = isAiming
@@ -2311,25 +2302,55 @@ export class GameEngine {
       lampPos.sx - 110 * s, lampPos.sy + 260 * s,
     ]).fill({ color: 0xffffff, alpha: 0.08 });
 
-    // Subtle distance guide line on floor toward toilet
-    const guideA = this.proj(WORLD.floorMinX, 0.005, 0);
-    const guideB = this.proj(WORLD.floorMaxX, 0.005, 0);
-    g.moveTo(guideA.sx, guideA.sy).lineTo(guideB.sx, guideB.sy)
-      .stroke({ color: PALETTE.ceramicWhite, width: 2 * s, alpha: 0.45 });
+    // Subtle distance guide line on floor from player feet toward toilet center
+    const guideDx = WORLD.toiletCenterX - this.playerX;
+    const guideDz = WORLD.toiletCenterZ - this.playerZ;
+    const guideLen = Math.hypot(guideDx, guideDz);
+    if (guideLen > 0.45) {
+      const endFrac = (guideLen - 0.36) / guideLen;
+      const guideA = this.proj(this.playerX, 0.005, this.playerZ);
+      const guideB = this.proj(
+        this.playerX + guideDx * endFrac,
+        0.005,
+        this.playerZ + guideDz * endFrac
+      );
+      g.moveTo(guideA.sx, guideA.sy).lineTo(guideB.sx, guideB.sy)
+        .stroke({ color: PALETTE.ceramicWhite, width: 2 * s, alpha: 0.45 });
+    }
+  }
+
+  private getGravityScale(isMorningWood: boolean): number {
+    // Only during MORNING_WOOD:
+    // - first 5% drained (volumeRatio > 0.95): straight jet (gravityScale = 0)
+    // - 5%..10% drained (0.90 < volumeRatio <= 0.95): smoothly ease to normal parabola (0 -> 1)
+    // - after 10% drained (volumeRatio <= 0.90): full parabola (gravityScale = 1)
+    if (!isMorningWood) return 1;
+    if (this.volumeRatio > 0.95) return 0;
+    if (this.volumeRatio > 0.90) return (0.95 - this.volumeRatio) / 0.05;
+    return 1;
+  }
+
+  private getDistanceToToilet(): number {
+    return Math.hypot(
+      WORLD.toiletCenterX - this.playerX,
+      WORLD.toiletCenterZ - this.playerZ
+    );
   }
 
   private getAimDistanceInfo(): {
     status: 'optimal' | 'too_close' | 'too_far';
     wobbleFactor: number;
   } {
-    const sweetMinX = 0.74;
-    const sweetMaxX = 1.22;
-    if (this.playerX < sweetMinX) {
-      const err = Math.min(1, (sweetMinX - this.playerX) / 0.55);
+    // True horizontal distance sweet spot (equivalent to old x=[0.74, 1.22] at z=0.60)
+    const dist = this.getDistanceToToilet();
+    const sweetMinDist = 1.86;
+    const sweetMaxDist = 2.32;
+    if (dist > sweetMaxDist) {
+      const err = Math.min(1, (dist - sweetMaxDist) / 0.55);
       return { status: 'too_far', wobbleFactor: 0.9 + err * 1.65 };
     }
-    if (this.playerX > sweetMaxX) {
-      const err = Math.min(1, (this.playerX - sweetMaxX) / 0.55);
+    if (dist < sweetMinDist) {
+      const err = Math.min(1, (sweetMinDist - dist) / 0.55);
       return { status: 'too_close', wobbleFactor: 0.9 + err * 1.65 };
     }
     return { status: 'optimal', wobbleFactor: 0.14 };
@@ -2344,9 +2365,10 @@ export class GameEngine {
     tailPow: number;
     visibleDots: number;
   } {
-    const startX = 1.05;
-    const endX = WORLD.floorMaxX - 0.04;
-    const t = Math.max(0, Math.min(1, (this.playerX - startX) / (endX - startX)));
+    const startDist = 2.05;
+    const endDist = 0.72;
+    const dist = this.getDistanceToToilet();
+    const t = Math.max(0, Math.min(1, (startDist - dist) / (startDist - endDist)));
     if (t >= 0.96) {
       return { alphaMult: 0, tailPow: 6, visibleDots: 0 };
     }
@@ -2431,10 +2453,15 @@ export class GameEngine {
   private getEmitterWorldPos(): { x: number; y: number; z: number } {
     const rig = this.getArmRigWorld();
     const tipDist = this.textures || this.fallbackImages ? 0.41 : 0.24;
+    const horiz = Math.cos(rig.handAngleRad) * tipDist;
+    const yawRad = Math.atan2(
+      WORLD.toiletCenterZ - rig.wrist.z,
+      WORLD.toiletCenterX - rig.wrist.x
+    );
     return {
-      x: rig.wrist.x + Math.cos(rig.handAngleRad) * tipDist,
+      x: rig.wrist.x + horiz * Math.cos(yawRad),
       y: rig.wrist.y + Math.sin(rig.handAngleRad) * tipDist,
-      z: rig.wrist.z,
+      z: rig.wrist.z + horiz * Math.sin(yawRad),
     };
   }
 
@@ -3108,7 +3135,8 @@ export class GameEngine {
         wobbleGravity,
         env.windSpeed,
         isAiming ? 28 : 22,
-        0.042
+        0.042,
+        this.getGravityScale(isMorningWood)
       );
 
       const outOfSweet = isAiming && distInfo.status !== 'optimal';
