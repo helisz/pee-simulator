@@ -32,7 +32,7 @@ function estimateComicTextWidth(text: string, fontSize: number, letterSpacing: n
   return w + Math.max(0, text.length - 1) * letterSpacing;
 }
 
-function ComicStampText({
+export function ComicStampText({
   text,
   fill,
   stroke = '#2B3A42',
@@ -450,50 +450,72 @@ export function HUD({ hud, onOpenPause }: HUDProps) {
       {/* Prep Phase Header + 8s Burning Fuse Countdown (shown until firing starts) */}
       {hud.phase === 'aiming' && hud.fireCountdown <= 0 && (
         <div className="flex flex-col items-center gap-1.5">
-          <div
-            className={`hud-card flex w-60 flex-col gap-1 px-3 py-1.5 sm:w-72 ${
-              hud.prepTimeLeft <= 2.5 ? 'animate-alert-shake border-[#FF5E3A]' : ''
-            }`}
-          >
-            <div className="flex items-center justify-between gap-2 text-xs font-black text-[#2B3A42]">
-              <span className="inline-flex items-center gap-1 tracking-wider">
-                <span className="inline-block h-2 w-2 rounded-full bg-[#FF5E3A]" />
-                准备阶段
-              </span>
-              <span
-                className={`tabular-nums ${
-                  hud.prepTimeLeft <= 2.5 ? 'text-[#E03131]' : 'text-[#435763]'
-                }`}
-              >
-                {hud.prepTimeLeft.toFixed(1)}s
-              </span>
-            </div>
+          <div className="relative">
+            {hud.prepTimeLeft <= 3.0 && (() => {
+              const urgency = Math.max(0, Math.min(1, (3.0 - hud.prepTimeLeft) / 3.0));
+              const pulseSec = (0.65 - urgency * 0.47).toFixed(2);
+              return (
+                <div
+                  className="pointer-events-none absolute -inset-2.5 rounded-xl animate-pulse"
+                  style={{
+                    animationDuration: `${pulseSec}s`,
+                    background: `radial-gradient(ellipse at center, rgba(224,49,49,${0.48 + urgency * 0.38}) 0%, rgba(255,94,58,${0.22 + urgency * 0.25}) 55%, rgba(224,49,49,0) 100%)`,
+                    boxShadow: `0 0 ${16 + urgency * 18}px rgba(224,49,49,${0.55 + urgency * 0.35})`,
+                  }}
+                />
+              );
+            })()}
+            <div
+              className={`hud-card relative flex w-60 flex-col gap-1 px-3 py-1.5 sm:w-72 ${
+                hud.prepTimeLeft <= 3.0 ? 'animate-alert-shake border-[#E03131]' : ''
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2 text-xs font-black text-[#2B3A42]">
+                <span className="inline-flex items-center gap-1 tracking-wider">
+                  <span className="inline-block h-2 w-2 rounded-full bg-[#FF5E3A]" />
+                  准备阶段
+                </span>
+                <span
+                  className={`tabular-nums ${
+                    hud.prepTimeLeft <= 3.0 ? 'text-[#E03131]' : 'text-[#435763]'
+                  }`}
+                >
+                  {hud.prepTimeLeft.toFixed(1)}s
+                </span>
+              </div>
 
-            {/* 8s Burning Fuse Track */}
-            <div className="relative h-2.5 w-full overflow-visible rounded-full border-2 border-[#2B3A42] bg-[#E9ECEF]">
-              <div
-                className="relative h-full rounded-full transition-[width] duration-75"
-                style={{
-                  width: `${Math.max(
-                    0,
-                    Math.min(100, (hud.prepTimeLeft / Math.max(0.1, hud.prepDuration)) * 100)
-                  )}%`,
-                  background:
-                    hud.prepTimeLeft <= 2.5
-                      ? 'repeating-linear-gradient(45deg, #E03131 0 6px, #FF922B 6px 12px)'
-                      : 'repeating-linear-gradient(45deg, #D97706 0 6px, #FFD43B 6px 12px)',
-                }}
-              >
-                {hud.prepTimeLeft > 0.05 && (
-                  <div
-                    className="animate-liquid-tip pointer-events-none absolute -right-2 top-1/2 h-4 w-4 -translate-y-1/2 rounded-full"
-                    style={{
-                      background:
-                        'radial-gradient(circle, #FFFFFF 0%, #FFE800 40%, #FF5E3A 75%, rgba(255,94,58,0) 100%)',
-                      boxShadow: '0 0 10px 2px rgba(255, 94, 58, 0.85)',
-                    }}
-                  />
-                )}
+              {/* 8s Burning Fuse Track */}
+              <div className="relative h-2.5 w-full overflow-visible rounded-full border-2 border-[#2B3A42] bg-[#E9ECEF]">
+                {/* 2s safe-zone tick mark at 75% (6.0s remaining) */}
+                <div
+                  className="pointer-events-none absolute -top-1 bottom-[-4px] z-10 w-0.5 bg-[#FFE800] shadow-[0_0_0_1px_#2B3A42]"
+                  style={{ left: '75%' }}
+                  title="2秒内发射无开局抖动"
+                />
+                <div
+                  className="relative h-full rounded-full transition-[width] duration-75"
+                  style={{
+                    width: `${Math.max(
+                      0,
+                      Math.min(100, (hud.prepTimeLeft / Math.max(0.1, hud.prepDuration)) * 100)
+                    )}%`,
+                    background:
+                      hud.prepTimeLeft <= 3.0
+                        ? 'repeating-linear-gradient(45deg, #E03131 0 6px, #FF922B 6px 12px)'
+                        : 'repeating-linear-gradient(45deg, #D97706 0 6px, #FFD43B 6px 12px)',
+                  }}
+                >
+                  {hud.prepTimeLeft > 0.05 && (
+                    <div
+                      className="animate-liquid-tip pointer-events-none absolute -right-2 top-1/2 h-4 w-4 -translate-y-1/2 rounded-full"
+                      style={{
+                        background:
+                          'radial-gradient(circle, #FFFFFF 0%, #FFE800 40%, #FF5E3A 75%, rgba(255,94,58,0) 100%)',
+                        boxShadow: '0 0 10px 2px rgba(255, 94, 58, 0.85)',
+                      }}
+                    />
+                  )}
+                </div>
               </div>
             </div>
           </div>

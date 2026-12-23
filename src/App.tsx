@@ -4,7 +4,7 @@ import { GameEngine } from './game/GameEngine';
 import { preloadUiImages, UI_ASSET_URLS } from './game/assets';
 import { generateLevel } from './game/random';
 import { useGameStore } from './store/useGameStore';
-import { HUD } from './components/HUD';
+import { ComicStampText, HUD } from './components/HUD';
 import { Controls } from './components/Controls';
 import { StartOverlay } from './components/StartOverlay';
 import { GameOverModal } from './components/GameOverModal';
@@ -128,13 +128,18 @@ export function App() {
   }, [viewKey]);
 
   const isRoundEnded = hud.phase === 'gameover' || hud.phase === 'cleared';
+  const [endStampText, setEndStampText] = useState('');
   useEffect(() => {
     if (!isRoundEnded) {
       setShowResultModal(false);
       return;
     }
+    const clearPool = ['水到渠成', '一泻千里', '甘霖归位', '碧落归池', '行云流水'];
+    const failPool = ['泽被苍生', '功亏一篑', '覆水难收', '满地烟波', '差之毫厘'];
+    const pool = hud.phase === 'cleared' ? clearPool : failPool;
+    setEndStampText(pool[Math.floor(Math.random() * pool.length)]);
     setShowResultModal(false);
-    const timer = window.setTimeout(() => setShowResultModal(true), 600);
+    const timer = window.setTimeout(() => setShowResultModal(true), 900);
     return () => window.clearTimeout(timer);
   }, [isRoundEnded, hud.phase]);
 
@@ -299,13 +304,28 @@ export function App() {
         />
       )}
 
-      {/* 0.6s Curtain Transition before Result / Game Over Modal */}
+      {/* 0.9s Curtain Transition + Big Comic Stamp before Result / Game Over Modal */}
       {isRoundEnded && !showResultModal && (
         <div
           aria-hidden
-          className="fixed inset-0 z-30 bg-[#2B3A42]/50 backdrop-blur-[2px]"
-          style={{ animation: 'screenFadeIn 0.6s ease-out both' }}
-        />
+          className="pointer-events-none fixed inset-0 z-30 flex items-center justify-center bg-[#2B3A42]/50 px-4 backdrop-blur-[2px]"
+          style={{ animation: 'screenFadeIn 0.9s ease-out both' }}
+        >
+          {endStampText && (
+            <div key={endStampText} className="animate-dmc-pop">
+              <ComicStampText
+                text={endStampText}
+                fill={hud.phase === 'cleared' ? '#FFE800' : '#FF5E3A'}
+                fontSize={104}
+                strokeWidth={20}
+                shadowX={8}
+                shadowY={8}
+                letterSpacing={8}
+                className="h-28 w-auto max-w-[92vw] sm:h-40"
+              />
+            </div>
+          )}
+        </div>
       )}
 
       {/* Result / Game Over Modal */}

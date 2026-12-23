@@ -174,8 +174,9 @@ export class GameEngine {
   private prepTimeLeft = 8.0;
   private readonly prepDurationSec = 8.0;
   private prepStatus: PrepStatusId | null = null;
+  private prepWaitPenaltyFactor = 0;
   private openingPenaltyTimer = 0;
-  private openingPenaltyDuration = 3.2;
+  private openingPenaltyDuration = 3.0;
   private launchBannerTimer = 0;
 
   // Squeeze pressure boost (risk/reward tail rescue)
@@ -512,14 +513,22 @@ export class GameEngine {
   public beginFiring(fromTimeout = false): void {
     if (this.phase !== 'aiming' || this.fireCountdown > 0) return;
     this.sound.unlock();
-    if (fromTimeout && !this.prepStatus) {
-      this.prepStatus = 'URGENT_BLADDER';
-    }
-    if (this.prepStatus) {
-      this.openingPenaltyDuration = fromTimeout ? 3.8 : 3.2;
-      this.openingPenaltyTimer = this.openingPenaltyDuration;
-    } else {
+    const elapsed = fromTimeout
+      ? this.prepDurationSec
+      : Math.max(0, this.prepDurationSec - this.prepTimeLeft);
+    if (elapsed <= 2.0) {
+      this.prepWaitPenaltyFactor = 0;
       this.openingPenaltyTimer = 0;
+    } else {
+      this.prepWaitPenaltyFactor = Math.min(
+        1,
+        (elapsed - 2.0) / Math.max(0.1, this.prepDurationSec - 2.0)
+      );
+      if (fromTimeout && !this.prepStatus) {
+        this.prepStatus = 'URGENT_BLADDER';
+      }
+      this.openingPenaltyDuration = 3.0;
+      this.openingPenaltyTimer = this.openingPenaltyDuration;
     }
     this.launchBannerTimer = 0.65;
     this.sound.playLaunch();
@@ -790,8 +799,9 @@ export class GameEngine {
 
     // 8s prep fuse & random prep urgency status
     this.prepTimeLeft = this.prepDurationSec;
+    this.prepWaitPenaltyFactor = 0;
     this.openingPenaltyTimer = 0;
-    this.openingPenaltyDuration = 3.2;
+    this.openingPenaltyDuration = 3.0;
     const urgencyChance = this.level.levelId <= 1 ? 0.72 : 0.86;
     if (Math.random() < urgencyChance) {
       const pool: PrepStatusId[] = ['URGENT_BLADDER', 'LEG_TREMOR', 'RUSH_JITTER'];
@@ -1211,7 +1221,10 @@ export class GameEngine {
           isDrunk,
           diseases: env.diseases,
           pressureBoost,
-          openingJitterDeg: prepMeta.openingJitterDeg * openingRatio,
+          openingJitterDeg:
+            (prepMeta.openingJitterDeg > 0 ? prepMeta.openingJitterDeg : 4.5) *
+            openingRatio *
+            this.prepWaitPenaltyFactor,
           timeSec: this.timeSec,
         });
 
