@@ -40,6 +40,9 @@ import {
   getOrganicBlobPoints,
   getSatelliteOffsets,
   getTeardropPoints,
+  getUrinePalette,
+  getWallDripPoints,
+  type UrinePalette,
 } from './fluidFx';
 import { soundEngine } from './audio';
 import { createStarterLevel, generateLevel } from './random';
@@ -1533,6 +1536,13 @@ export class GameEngine {
     }
   }
 
+  private getUrinePal(): UrinePalette {
+    const env = this.level.env;
+    const isDark = env.diseases.includes('DEHYDRATION');
+    const isMars = env.gravityG > 0.25 && env.gravityG < 0.6;
+    return getUrinePalette(isDark, isMars);
+  }
+
   private getCleanLossFactor(): number {
     return this.level.env.traits.includes('MORNING_WOOD') ? 0.55 : 1.0;
   }
@@ -1554,7 +1564,7 @@ export class GameEngine {
       x - 0.02,
       y,
       z,
-      PALETTE.goldenStream,
+      this.getUrinePal().splash,
       isHeavy ? 7 : 4,
       isHeavy ? 2.1 : 1.35
     );
@@ -1598,7 +1608,7 @@ export class GameEngine {
       x - 0.02,
       y,
       z,
-      PALETTE.stainYellow,
+      this.getUrinePal().splash,
       isHeavy ? 7 : 4,
       isHeavy ? 2.0 : 1.3
     );
@@ -1642,7 +1652,7 @@ export class GameEngine {
       x,
       y,
       z,
-      PALETTE.stainYellow,
+      this.getUrinePal().splash,
       isHeavy ? 6 : 3,
       isHeavy ? 1.85 : 1.0
     );
@@ -1671,13 +1681,12 @@ export class GameEngine {
     );
     this.sound.playFloorHit();
     const isHeavy = this.level.env.gravityG >= 1.8;
-    const isMars = this.level.env.gravityG > 0.25 && this.level.env.gravityG < 0.6;
     if (isHeavy) this.impactShake = Math.min(1, this.impactShake + 0.5);
     this.spawnSplashBurst(
       x,
       0.02,
       z,
-      isMars ? 0xffa94d : PALETTE.goldenStream,
+      this.getUrinePal().splash,
       isHeavy ? 8 : 4,
       isHeavy ? 1.95 : 1.05
     );
@@ -2083,6 +2092,7 @@ export class GameEngine {
           ry * 2.25
         );
       } else {
+        const urinePal = this.getUrinePal();
         const poly = getOrganicBlobPoints(pt.sx, pt.sy, rx, ry, d.id, 18);
         ctx.beginPath();
         ctx.moveTo(poly[0], poly[1]);
@@ -2090,9 +2100,9 @@ export class GameEngine {
           ctx.lineTo(poly[i], poly[i + 1]);
         }
         ctx.closePath();
-        ctx.fillStyle = d.state === 'ice' ? '#eef9ff' : 'rgba(255, 212, 59, 0.78)';
+        ctx.fillStyle = d.state === 'ice' ? '#eef9ff' : urinePal.cssFill;
         ctx.fill();
-        ctx.strokeStyle = d.state === 'ice' ? '#a5d8ff' : '#c28000';
+        ctx.strokeStyle = d.state === 'ice' ? '#a5d8ff' : urinePal.cssOutline;
         ctx.lineWidth = 1.8 * s;
         ctx.lineJoin = 'round';
         ctx.stroke();
@@ -2109,9 +2119,9 @@ export class GameEngine {
               0,
               Math.PI * 2
             );
-            ctx.fillStyle = 'rgba(255, 212, 59, 0.74)';
+            ctx.fillStyle = urinePal.cssFill;
             ctx.fill();
-            ctx.strokeStyle = '#c28000';
+            ctx.strokeStyle = urinePal.cssOutline;
             ctx.lineWidth = 1.2 * s;
             ctx.stroke();
           }
@@ -2124,7 +2134,7 @@ export class GameEngine {
             pt.sx + rx * 0.32,
             pt.sy - ry * 0.26
           );
-          ctx.strokeStyle = 'rgba(255, 255, 255, 0.48)';
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
           ctx.lineWidth = Math.max(1.4, 2.0 * s);
           ctx.lineCap = 'round';
           ctx.stroke();
@@ -2318,41 +2328,8 @@ export class GameEngine {
       }
     }
 
-    // Rising yellow urine + rim/lid/wall stains in Canvas2D fallback
-    const fill = this.getToiletFillRatio();
-    const waterY =
-      WORLD.toiletWaterY + (WORLD.toiletWaterMaxY - WORLD.toiletWaterY) * fill;
-    const waterPos = this.proj(WORLD.toiletCenterX, waterY, WORLD.toiletCenterZ);
-    const waterRx = WORLD.toiletWaterRx * (1 + fill * 0.28) * WORLD.pixelsPerMeter * s;
-    const waterRy =
-      WORLD.toiletWaterRz * (1 + fill * 0.28) * WORLD.pixelsPerMeter * WORLD.depthTilt * 0.62 * s;
-    if (fill > 0.01) {
-      const blend = Math.min(1, fill * 1.45);
-      const r = Math.round(0x74 + (0xff - 0x74) * blend);
-      const gCh = Math.round(0xc0 + (0xd4 - 0xc0) * blend);
-      const b = Math.round(0xfc + (0x3b - 0xfc) * blend);
-      ctx.beginPath();
-      ctx.ellipse(waterPos.sx, waterPos.sy, waterRx, waterRy, 0, 0, Math.PI * 2);
-      ctx.fillStyle = `rgba(${r},${gCh},${b},${0.78 + blend * 0.18})`;
-      ctx.fill();
-    }
-    for (const st of this.rimStains) {
-      const sp = this.proj(st.x, WORLD.toiletRimY + 0.005, st.z);
-      ctx.beginPath();
-      ctx.ellipse(sp.sx, sp.sy, st.radius * WORLD.pixelsPerMeter * s, st.radius * WORLD.pixelsPerMeter * s * 0.55, 0, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(238, 196, 43, 0.85)';
-      ctx.fill();
-    }
-    for (const st of this.surfaceStains) {
-      const sp = this.proj(st.x, st.y, st.z);
-      const radPx = st.radius * WORLD.pixelsPerMeter * s;
-      ctx.beginPath();
-      ctx.ellipse(sp.sx, sp.sy, radPx * 0.72, radPx * 1.15, 0, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(238, 196, 43, 0.85)';
-      ctx.fill();
-    }
-
-    // Stream fluid ribbons (continuous tapered arc in Canvas2D fallback)
+    // Rising yellow urine + organic rim/lid/wall stains in Canvas2D fallback
+    const urinePal = this.getUrinePal();
     const drawPoly2D = (poly: number[], fill: string, stroke?: string, lw = 1) => {
       if (poly.length < 6) return;
       ctx.beginPath();
@@ -2370,6 +2347,54 @@ export class GameEngine {
         ctx.stroke();
       }
     };
+
+    const fill = this.getToiletFillRatio();
+    const waterY =
+      WORLD.toiletWaterY + (WORLD.toiletWaterMaxY - WORLD.toiletWaterY) * fill;
+    const waterPos = this.proj(WORLD.toiletCenterX, waterY, WORLD.toiletCenterZ);
+    const waterRx = WORLD.toiletWaterRx * (1 + fill * 0.28) * WORLD.pixelsPerMeter * s;
+    const waterRy =
+      WORLD.toiletWaterRz * (1 + fill * 0.28) * WORLD.pixelsPerMeter * WORLD.depthTilt * 0.62 * s;
+    if (fill > 0.01) {
+      const blend = Math.min(1, fill * 1.45);
+      const r = Math.round(0x74 + (urinePal.waterR - 0x74) * blend);
+      const gCh = Math.round(0xc0 + (urinePal.waterG - 0xc0) * blend);
+      const b = Math.round(0xfc + (urinePal.waterB - 0xfc) * blend);
+      ctx.beginPath();
+      ctx.ellipse(waterPos.sx, waterPos.sy, waterRx, waterRy, 0, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(${r},${gCh},${b},${0.8 + blend * 0.16})`;
+      ctx.fill();
+    }
+    for (const st of this.rimStains) {
+      const sp = this.proj(st.x, WORLD.toiletRimY + 0.005, st.z);
+      const rx = st.radius * WORLD.pixelsPerMeter * s;
+      const poly = getOrganicBlobPoints(sp.sx, sp.sy, rx, rx * 0.55, st.id, 14);
+      drawPoly2D(poly, urinePal.cssFill, urinePal.cssOutline, 1.1 * s);
+    }
+    for (const st of this.surfaceStains) {
+      const sp = this.proj(st.x, st.y, st.z);
+      const radPx = st.radius * WORLD.pixelsPerMeter * s;
+      const rx = radPx * 0.74;
+      const ry = radPx * 1.12;
+      const dripPoly = getWallDripPoints(sp.sx, sp.sy, rx, ry, st.id, 18);
+      drawPoly2D(dripPoly, urinePal.cssFill, urinePal.cssOutline, 1.3 * s);
+      for (const sat of getSatelliteOffsets(st.id)) {
+        ctx.beginPath();
+        ctx.ellipse(
+          sp.sx + sat.ox * rx * 0.9,
+          sp.sy + sat.oy * ry * 0.75,
+          Math.max(1.2, rx * sat.rScale * 1.1),
+          Math.max(1.4, ry * sat.rScale * 1.25),
+          0,
+          0,
+          Math.PI * 2
+        );
+        ctx.fillStyle = urinePal.cssFill;
+        ctx.fill();
+      }
+    }
+
+    // Stream fluid ribbons (continuous tapered arc in Canvas2D fallback)
     const fbMain: UrineParticle[] = [];
     const fbSec: UrineParticle[] = [];
     for (const p of this.pool.pool) {
@@ -2378,15 +2403,16 @@ export class GameEngine {
       else fbSec.push(p);
     }
     const projFb = (x: number, y: number, z: number) => this.proj(x, y, z);
+    const hexCss = (n: number) => `#${n.toString(16).padStart(6, '0')}`;
     for (const [list, col, wm] of [
-      [fbSec, '#ffe800', 0.85],
-      [fbMain, '#ffd43b', 1.08],
+      [fbSec, hexCss(urinePal.secondary), 0.85],
+      [fbMain, hexCss(urinePal.main), 1.08],
     ] as const) {
       const rbs = buildStreamRibbons(list, projFb, s, wm);
       for (const rb of rbs) {
-        drawPoly2D(rb.outlinePoly, 'rgba(194, 128, 0, 0.82)');
+        drawPoly2D(rb.outlinePoly, urinePal.cssOutline);
         drawPoly2D(rb.bodyPoly, col);
-        drawPoly2D(rb.highlightPoly, 'rgba(255, 255, 255, 0.45)');
+        drawPoly2D(rb.highlightPoly, 'rgba(255, 255, 255, 0.42)');
       }
     }
 
@@ -2400,7 +2426,7 @@ export class GameEngine {
       const svy = -sp.vy * ppmFb + sp.vz * ppmFb * WORLD.depthTilt;
       const alpha = Math.max(0, 1 - sp.age / sp.maxAge);
       const poly = getTeardropPoints(pt.sx, pt.sy, svx, svy, sp.size * s * (0.65 + 0.35 * alpha));
-      drawPoly2D(poly, `rgba(255, 224, 59, ${alpha})`, `rgba(43, 58, 66, ${alpha * 0.42})`, 1.15 * s);
+      drawPoly2D(poly, urinePal.cssSplash(alpha), `rgba(43, 58, 66, ${alpha * 0.42})`, 1.15 * s);
     }
   }
 
@@ -2880,6 +2906,17 @@ export class GameEngine {
     const activeIceIds = new Set<number>();
     const activePuddleKeys = new Set<string>();
     const useMetaball = Boolean(this.metaballFilter && this.puddleBlobTexture);
+    const isDark = this.level.env.diseases.includes('DEHYDRATION');
+    const urinePal = this.getUrinePal();
+
+    if (this.metaballFilter) {
+      const group = this.metaballFilter.resources?.metaballUniforms as
+        | { uniforms?: { uDarkMix?: number } }
+        | undefined;
+      if (group?.uniforms) {
+        group.uniforms.uDarkMix = isDark ? 1.0 : 0.0;
+      }
+    }
 
     const ensureBlobSprite = (
       key: string,
@@ -2955,8 +2992,8 @@ export class GameEngine {
           // Organic polar-harmonic polygon fallback
           const poly = getOrganicBlobPoints(pt.sx, pt.sy, rx, ry, d.id, 20);
           g.poly(poly)
-            .fill({ color: PALETTE.goldenStream, alpha: 0.72 - freezeAlpha * 0.3 })
-            .stroke({ color: PALETTE.goldenDeep, width: 1.6 * s, alpha: 0.72, join: 'round' });
+            .fill({ color: urinePal.main, alpha: 0.78 - freezeAlpha * 0.3 })
+            .stroke({ color: urinePal.outline, width: 1.6 * s, alpha: 0.76, join: 'round' });
           for (const sat of sats) {
             g.ellipse(
               pt.sx + sat.ox * rx,
@@ -2964,8 +3001,8 @@ export class GameEngine {
               rx * sat.rScale,
               ry * sat.rScale
             )
-              .fill({ color: PALETTE.goldenStream, alpha: 0.68 - freezeAlpha * 0.28 })
-              .stroke({ color: PALETTE.goldenDeep, width: 1.2 * s, alpha: 0.65 });
+              .fill({ color: urinePal.main, alpha: 0.74 - freezeAlpha * 0.28 })
+              .stroke({ color: urinePal.outline, width: 1.2 * s, alpha: 0.7 });
           }
         }
 
@@ -3072,12 +3109,13 @@ export class GameEngine {
       const waterRy =
         WORLD.toiletWaterRz * baseScale * expand * WORLD.pixelsPerMeter * WORLD.depthTilt * 0.72 * s;
 
+      const urinePal = this.getUrinePal();
       if (fill > 0.01) {
-        // Smooth blend from pale blue water -> yellow-amber -> rich golden urine
+        // Smooth blend from pale blue water -> yellow-amber -> rich golden (or dark dehydrated amber)
         const blend = Math.min(1, fill * 1.45);
-        const r = Math.round(0x74 + (0xff - 0x74) * blend);
-        const gCh = Math.round(0xc0 + (0xd4 - 0xc0) * blend);
-        const b = Math.round(0xfc + (0x3b - 0xfc) * blend);
+        const r = Math.round(0x74 + (urinePal.waterR - 0x74) * blend);
+        const gCh = Math.round(0xc0 + (urinePal.waterG - 0xc0) * blend);
+        const b = Math.round(0xfc + (urinePal.waterB - 0xfc) * blend);
         const waterHex = (r << 16) | (gCh << 8) | b;
 
         // Fill slightly wider/deeper so mask edges cleanly bound the liquid surface up to the inner wall
@@ -3089,12 +3127,12 @@ export class GameEngine {
         waterGfx.beginPath()
           .ellipse(waterPos.sx, waterPos.sy, waterRx, waterRy)
           .fill({ color: waterHex, alpha: 0.92 })
-          .stroke({ color: PALETTE.goldenDeep, width: 1.4 * s, alpha: 0.42 * blend });
+          .stroke({ color: urinePal.outline, width: 1.4 * s, alpha: 0.45 * blend });
 
         // Soft glossy yellow glint near upper edge
         waterGfx.beginPath()
           .ellipse(waterPos.sx - waterRx * 0.2, waterPos.sy - waterRy * 0.18, waterRx * 0.34, waterRy * 0.2)
-          .fill({ color: PALETTE.acidYellow, alpha: 0.4 * blend });
+          .fill({ color: urinePal.highlight, alpha: 0.38 * blend });
       }
 
       // Animated ripple ring inside bowl (also clipped inside cavity)
@@ -3102,32 +3140,59 @@ export class GameEngine {
       waterGfx.beginPath()
         .ellipse(waterPos.sx, waterPos.sy, waterRx * ripScale, waterRy * ripScale)
         .stroke({
-          color: fill > 0.08 ? PALETTE.acidYellow : 0xffffff,
+          color: fill > 0.08 ? urinePal.secondary : 0xffffff,
           width: (fill > 0.08 ? 2.1 : 1.7) * s,
           alpha: fill > 0.08 ? 0.78 : 0.55,
         });
 
-      // Yellow rim stains accumulated on misses
+      // Organic rim stains accumulated on misses
       for (const st of this.rimStains) {
         const sp = this.proj(st.x, WORLD.toiletRimY + 0.005, st.z);
-        front.beginPath()
-          .ellipse(
-            sp.sx,
-            sp.sy,
-            st.radius * WORLD.pixelsPerMeter * s,
-            st.radius * WORLD.pixelsPerMeter * s * 0.55
-          )
-          .fill({ color: PALETTE.stainYellow, alpha: 0.85 });
+        const rx = st.radius * WORLD.pixelsPerMeter * s;
+        const ry = rx * 0.55;
+        const poly = getOrganicBlobPoints(sp.sx, sp.sy, rx, ry, st.id, 14);
+        front
+          .poly(poly)
+          .fill({ color: urinePal.stain, alpha: 0.88 })
+          .stroke({ color: urinePal.outline, width: 1.1 * s, alpha: 0.65, join: 'round' });
+        front
+          .circle(sp.sx - rx * 0.22, sp.sy - ry * 0.22, Math.max(1, rx * 0.18))
+          .fill({ color: urinePal.highlight, alpha: 0.45 });
       }
 
-      // Yellow stains on upright toilet lid & back/right walls
+      // Vertical gravity-dripping stains on upright toilet lid & back/right walls
       for (const st of this.surfaceStains) {
         const sp = this.proj(st.x, st.y, st.z);
         const radPx = st.radius * WORLD.pixelsPerMeter * s;
-        front.beginPath()
-          .ellipse(sp.sx, sp.sy, radPx * 0.72, radPx * 1.15)
-          .fill({ color: PALETTE.stainYellow, alpha: 0.82 })
-          .stroke({ color: PALETTE.goldenDeep, width: 1 * s, alpha: 0.45 });
+        const rx = radPx * 0.74;
+        const ry = radPx * 1.12;
+        const dripPoly = getWallDripPoints(sp.sx, sp.sy, rx, ry, st.id, 18);
+        front
+          .poly(dripPoly)
+          .fill({ color: urinePal.stain, alpha: 0.86 })
+          .stroke({ color: urinePal.outline, width: 1.3 * s, alpha: 0.72, join: 'round' });
+        // Satellite clinging droplets around impact spot
+        for (const sat of getSatelliteOffsets(st.id)) {
+          front
+            .ellipse(
+              sp.sx + sat.ox * rx * 0.9,
+              sp.sy + sat.oy * ry * 0.75,
+              Math.max(1.2, rx * sat.rScale * 1.1),
+              Math.max(1.4, ry * sat.rScale * 1.25)
+            )
+            .fill({ color: urinePal.stain, alpha: 0.8 })
+            .stroke({ color: urinePal.outline, width: 0.9 * s, alpha: 0.55 });
+        }
+        // Subtle vertical wet specular streak on the drip
+        front
+          .moveTo(sp.sx - rx * 0.24, sp.sy - ry * 0.42)
+          .quadraticCurveTo(sp.sx - rx * 0.3, sp.sy, sp.sx - rx * 0.14, sp.sy + ry * 0.52)
+          .stroke({
+            color: urinePal.highlight,
+            width: Math.max(1.1, 1.8 * s),
+            alpha: 0.46,
+            cap: 'round',
+          });
       }
       return;
     }
@@ -3328,16 +3393,15 @@ export class GameEngine {
       .stroke({ color: 0xffffff, width: 2 * s, alpha: 0.72 });
 
     // 10. Yellow rim stains accumulated on misses (rendered on front layer above stream edge)
+    const fallbackUrinePal = this.getUrinePal();
     for (const st of this.rimStains) {
       const sp = this.proj(st.x, WORLD.toiletRimY + 0.005, st.z);
-      front.beginPath()
-        .ellipse(
-          sp.sx,
-          sp.sy,
-          st.radius * WORLD.pixelsPerMeter * s,
-          st.radius * WORLD.pixelsPerMeter * s * 0.55
-        )
-        .fill({ color: PALETTE.stainYellow, alpha: 0.85 });
+      const rx = st.radius * WORLD.pixelsPerMeter * s;
+      const poly = getOrganicBlobPoints(sp.sx, sp.sy, rx, rx * 0.55, st.id, 14);
+      front
+        .poly(poly)
+        .fill({ color: fallbackUrinePal.stain, alpha: 0.88 })
+        .stroke({ color: fallbackUrinePal.outline, width: 1.1 * s, alpha: 0.65, join: 'round' });
     }
   }
 
@@ -3665,17 +3729,13 @@ export class GameEngine {
 
     // 2. Active fluid stream (continuous tapered comic ribbon + specular band)
     const env = this.level.env;
-    const isDarkUrine = env.diseases.includes('DEHYDRATION');
     const isLowGravity = env.gravityG <= 0.25;
-    const isMars = env.gravityG > 0.25 && env.gravityG < 0.6;
     const isHeavyGravity = env.gravityG >= 1.8;
-    const mainStreamColor = isDarkUrine
-      ? 0xd99b00
-      : isMars
-      ? 0xffb703
-      : PALETTE.goldenStream;
-    const outlineColor = isDarkUrine ? 0x8a5a00 : 0xc28000;
-    const highlightColor = isMars ? 0xffe8cc : 0xffffff;
+    const urinePal = this.getUrinePal();
+    const mainStreamColor = urinePal.main;
+    const secStreamColor = urinePal.secondary;
+    const outlineColor = urinePal.outline;
+    const highlightColor = urinePal.highlight;
     const widthMult = isHeavyGravity ? 1.24 : 1.08;
 
     const mainParticles: UrineParticle[] = [];
@@ -3700,11 +3760,11 @@ export class GameEngine {
         const rad = p.radius * s;
         g.beginPath()
           .circle(curr.sx, curr.sy, rad * 1.15)
-          .fill({ color: p.isMainStream ? mainStreamColor : PALETTE.acidYellow, alpha: 0.94 })
-          .stroke({ color: 0xffffff, width: Math.max(1.2, rad * 0.36), alpha: 0.72 });
+          .fill({ color: p.isMainStream ? mainStreamColor : secStreamColor, alpha: 0.94 })
+          .stroke({ color: highlightColor, width: Math.max(1.2, rad * 0.36), alpha: 0.72 });
         g.beginPath()
           .circle(curr.sx - rad * 0.3, curr.sy - rad * 0.3, Math.max(1.2, rad * 0.35))
-          .fill({ color: 0xffffff, alpha: 0.8 });
+          .fill({ color: 0xffffff, alpha: 0.7 });
       }
     } else {
       const drawRibbonList = (list: UrineParticle[], fillCol: number, wMult: number) => {
@@ -3744,7 +3804,7 @@ export class GameEngine {
 
       // Draw secondary fork stream behind main stream for crisp layering
       if (secParticles.length > 0) {
-        drawRibbonList(secParticles, PALETTE.acidYellow, widthMult * 0.82);
+        drawRibbonList(secParticles, secStreamColor, widthMult * 0.82);
       }
       if (mainParticles.length > 0) {
         drawRibbonList(mainParticles, mainStreamColor, widthMult);

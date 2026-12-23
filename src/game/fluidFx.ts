@@ -34,6 +34,7 @@ const METABALL_FRAGMENT = `
   out vec4 finalColor;
 
   uniform sampler2D uTexture;
+  uniform float uDarkMix;
 
   void main(void)
   {
@@ -53,18 +54,74 @@ const METABALL_FRAGMENT = `
     // Subtle lighter golden inner gloss plateau
     float glossMask = smoothstep(0.76, 0.90, d);
 
-    vec3 outlineColor = vec3(0.76, 0.50, 0.0);   // #C28000 deep golden-amber rim
-    vec3 fillColor    = vec3(1.00, 0.83, 0.23);  // #FFD43B vivid golden liquid
-    vec3 glossColor   = vec3(1.00, 0.94, 0.55);  // #FFF08C wet surface sheen
+    vec3 normalOutline = vec3(0.76, 0.50, 0.00);  // #C28000
+    vec3 normalFill    = vec3(1.00, 0.83, 0.23);  // #FFD43B
+    vec3 normalGloss   = vec3(1.00, 0.94, 0.55);  // #FFF08C
+
+    vec3 darkOutline   = vec3(0.43, 0.27, 0.00);  // #6E4500
+    vec3 darkFill      = vec3(0.79, 0.53, 0.00);  // #C98700
+    vec3 darkGloss     = vec3(0.92, 0.70, 0.18);  // #EBB32E
+
+    vec3 outlineColor = mix(normalOutline, darkOutline, uDarkMix);
+    vec3 fillColor    = mix(normalFill, darkFill, uDarkMix);
+    vec3 glossColor   = mix(normalGloss, darkGloss, uDarkMix);
 
     vec3 col = mix(outlineColor, fillColor, fillMask);
     col = mix(col, glossColor, glossMask * 0.42);
 
     // Slightly lower opacity so floor tile texture subtly reads underneath
-    float alpha = edgeMask * mix(0.88, 0.78, fillMask);
+    float alpha = edgeMask * mix(0.90, 0.82, fillMask);
     finalColor = vec4(col * alpha, alpha);
   }
 `;
+
+export interface UrinePalette {
+  main: number;
+  secondary: number;
+  outline: number;
+  stain: number;
+  splash: number;
+  highlight: number;
+  waterR: number;
+  waterG: number;
+  waterB: number;
+  cssFill: string;
+  cssOutline: string;
+  cssSplash: (alpha: number) => string;
+}
+
+export function getUrinePalette(isDark: boolean, isMars = false): UrinePalette {
+  if (isDark) {
+    return {
+      main: 0xc98700,
+      secondary: 0xb07200,
+      outline: 0x6e4500,
+      stain: 0xb87800,
+      splash: 0xc98700,
+      highlight: 0xebb32e,
+      waterR: 0xc9,
+      waterG: 0x87,
+      waterB: 0x00,
+      cssFill: 'rgba(201, 135, 0, 0.86)',
+      cssOutline: '#6e4500',
+      cssSplash: (alpha: number) => `rgba(201, 135, 0, ${alpha})`,
+    };
+  }
+  return {
+    main: isMars ? 0xffb703 : 0xffd43b,
+    secondary: 0xffe800,
+    outline: 0xc28000,
+    stain: 0xeec42b,
+    splash: 0xffd43b,
+    highlight: isMars ? 0xffe8cc : 0xffffff,
+    waterR: 0xff,
+    waterG: 0xd4,
+    waterB: 0x3b,
+    cssFill: 'rgba(255, 212, 59, 0.78)',
+    cssOutline: '#c28000',
+    cssSplash: (alpha: number) => `rgba(255, 224, 59, ${alpha})`,
+  };
+}
 
 /**
  * Creates a lightweight PixiJS v8 WebGL Metaball Filter for merging floor liquid puddles
@@ -82,6 +139,11 @@ export function createMetaballPuddleFilter(): Filter | null {
       glProgram,
       padding: 18,
       antialias: 'on',
+      resources: {
+        metaballUniforms: {
+          uDarkMix: { value: 0.0, type: 'f32' },
+        },
+      },
     });
     return filter;
   } catch (err) {
@@ -135,6 +197,40 @@ export function getOrganicBlobPoints(
       0.09 * Math.sin(5 * a + p2) +
       0.11 * Math.cos(2 * a + p3);
     pts.push(cx + Math.cos(a) * rx * wobble, cy + Math.sin(a) * ry * wobble);
+  }
+  return pts;
+}
+
+/**
+ * Deterministic vertical gravity-pulled splatter silhouette for wall & upright toilet lid stains.
+ */
+export function getWallDripPoints(
+  cx: number,
+  cy: number,
+  rx: number,
+  ry: number,
+  seed: number,
+  segments = 20
+): number[] {
+  const pts: number[] = [];
+  const p1 = (seed * 2.17) % (Math.PI * 2);
+  const p2 = (seed * 4.13 + 0.7) % (Math.PI * 2);
+  const dripPhase = (seed % 3 - 1) * 0.25;
+  for (let i = 0; i < segments; i++) {
+    const a = (i / segments) * Math.PI * 2;
+    const downFactor = Math.max(0, Math.sin(a)); // 1 straight down in screen space
+    const wobble =
+      1 +
+      0.14 * Math.sin(3 * a + p1) +
+      0.10 * Math.cos(5 * a + p2);
+    // Elongate downward with a natural gravity drip lobe
+    const dripLobe =
+      Math.pow(downFactor, 3.2) *
+      (0.55 + 0.35 * Math.cos(a * 4 + dripPhase * 3.0));
+    pts.push(
+      cx + Math.cos(a) * rx * wobble,
+      cy + Math.sin(a) * ry * (wobble + dripLobe)
+    );
   }
   return pts;
 }
