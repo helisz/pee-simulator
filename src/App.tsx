@@ -115,6 +115,7 @@ export function App() {
     ? 'result'
     : 'gameplay';
   const [transitionLocked, setTransitionLocked] = useState(false);
+  const [showResultModal, setShowResultModal] = useState(false);
   const prevViewKeyRef = useRef(viewKey);
 
   useEffect(() => {
@@ -125,6 +126,17 @@ export function App() {
       return () => window.clearTimeout(timer);
     }
   }, [viewKey]);
+
+  const isRoundEnded = hud.phase === 'gameover' || hud.phase === 'cleared';
+  useEffect(() => {
+    if (!isRoundEnded) {
+      setShowResultModal(false);
+      return;
+    }
+    setShowResultModal(false);
+    const timer = window.setTimeout(() => setShowResultModal(true), 600);
+    return () => window.clearTimeout(timer);
+  }, [isRoundEnded, hud.phase]);
 
   const isPrepFuseActive =
     hud.phase === 'aiming' &&
@@ -283,8 +295,17 @@ export function App() {
         />
       )}
 
+      {/* 0.6s Curtain Transition before Result / Game Over Modal */}
+      {isRoundEnded && !showResultModal && (
+        <div
+          aria-hidden
+          className="fixed inset-0 z-30 bg-[#2B3A42]/50 backdrop-blur-[2px]"
+          style={{ animation: 'screenFadeIn 0.6s ease-out both' }}
+        />
+      )}
+
       {/* Result / Game Over Modal */}
-      {(hud.phase === 'gameover' || hud.phase === 'cleared') && (
+      {isRoundEnded && showResultModal && (
         <GameOverModal
           hud={hud}
           walletPoints={walletPoints}

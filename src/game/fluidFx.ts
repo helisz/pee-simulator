@@ -54,23 +54,23 @@ const METABALL_FRAGMENT = `
     // Subtle lighter golden inner gloss plateau
     float glossMask = smoothstep(0.76, 0.90, d);
 
-    vec3 normalOutline = vec3(0.76, 0.50, 0.00);  // #C28000
-    vec3 normalFill    = vec3(1.00, 0.83, 0.23);  // #FFD43B
-    vec3 normalGloss   = vec3(1.00, 0.94, 0.55);  // #FFF08C
+    vec3 normalOutline = vec3(0.85, 0.69, 0.23);  // #D9AF3B soft golden rim
+    vec3 normalFill    = vec3(1.00, 0.91, 0.46);  // #FFE875 pale golden liquid
+    vec3 normalGloss   = vec3(1.00, 0.97, 0.78);  // #FFF7C7 soft sheen
 
-    vec3 darkOutline   = vec3(0.43, 0.27, 0.00);  // #6E4500
-    vec3 darkFill      = vec3(0.79, 0.53, 0.00);  // #C98700
-    vec3 darkGloss     = vec3(0.92, 0.70, 0.18);  // #EBB32E
+    vec3 darkOutline   = vec3(0.64, 0.45, 0.09);  // #A37218 lighter amber rim
+    vec3 darkFill      = vec3(0.87, 0.65, 0.23);  // #DFA63A softer dehydrated amber
+    vec3 darkGloss     = vec3(0.96, 0.81, 0.47);  // #F5CE78 warm sheen
 
     vec3 outlineColor = mix(normalOutline, darkOutline, uDarkMix);
     vec3 fillColor    = mix(normalFill, darkFill, uDarkMix);
     vec3 glossColor   = mix(normalGloss, darkGloss, uDarkMix);
 
     vec3 col = mix(outlineColor, fillColor, fillMask);
-    col = mix(col, glossColor, glossMask * 0.42);
+    col = mix(col, glossColor, glossMask * 0.38);
 
-    // Slightly lower opacity so floor tile texture subtly reads underneath
-    float alpha = edgeMask * mix(0.90, 0.82, fillMask);
+    // Lighter opacity so floor tiles cleanly show through
+    float alpha = edgeMask * mix(0.76, 0.66, fillMask);
     finalColor = vec4(col * alpha, alpha);
   }
 `;
@@ -87,39 +87,45 @@ export interface UrinePalette {
   waterB: number;
   cssFill: string;
   cssOutline: string;
+  cssStain: string;
+  cssStainOutline: string;
   cssSplash: (alpha: number) => string;
 }
 
 export function getUrinePalette(isDark: boolean, isMars = false): UrinePalette {
   if (isDark) {
     return {
-      main: 0xc98700,
-      secondary: 0xb07200,
-      outline: 0x6e4500,
-      stain: 0xb87800,
-      splash: 0xc98700,
-      highlight: 0xebb32e,
-      waterR: 0xc9,
-      waterG: 0x87,
-      waterB: 0x00,
-      cssFill: 'rgba(201, 135, 0, 0.86)',
-      cssOutline: '#6e4500',
-      cssSplash: (alpha: number) => `rgba(201, 135, 0, ${alpha})`,
+      main: 0xdfa63a,
+      secondary: 0xd1982e,
+      outline: 0xa37218,
+      stain: 0xcfa03e,
+      splash: 0xdfa63a,
+      highlight: 0xf5ce78,
+      waterR: 0xdf,
+      waterG: 0xa6,
+      waterB: 0x3a,
+      cssFill: 'rgba(223, 166, 58, 0.66)',
+      cssOutline: 'rgba(163, 114, 24, 0.65)',
+      cssStain: 'rgba(207, 160, 62, 0.46)',
+      cssStainOutline: 'rgba(163, 114, 24, 0.25)',
+      cssSplash: (alpha: number) => `rgba(223, 166, 58, ${alpha * 0.85})`,
     };
   }
   return {
-    main: isMars ? 0xffb703 : 0xffd43b,
-    secondary: 0xffe800,
-    outline: 0xc28000,
-    stain: 0xeec42b,
-    splash: 0xffd43b,
-    highlight: isMars ? 0xffe8cc : 0xffffff,
+    main: isMars ? 0xf5cd58 : 0xffe875,
+    secondary: 0xfff099,
+    outline: 0xd9af3b,
+    stain: 0xf2da6b,
+    splash: 0xffe875,
+    highlight: isMars ? 0xfff1d6 : 0xffffff,
     waterR: 0xff,
-    waterG: 0xd4,
-    waterB: 0x3b,
-    cssFill: 'rgba(255, 212, 59, 0.78)',
-    cssOutline: '#c28000',
-    cssSplash: (alpha: number) => `rgba(255, 224, 59, ${alpha})`,
+    waterG: 0xe8,
+    waterB: 0x75,
+    cssFill: 'rgba(255, 232, 117, 0.62)',
+    cssOutline: 'rgba(217, 175, 59, 0.58)',
+    cssStain: 'rgba(242, 218, 107, 0.42)',
+    cssStainOutline: 'rgba(217, 175, 59, 0.22)',
+    cssSplash: (alpha: number) => `rgba(255, 232, 117, ${alpha * 0.85})`,
   };
 }
 
@@ -322,7 +328,7 @@ export function buildStreamRibbons(
       rawPts.push({
         x: sp.sx,
         y: sp.sy,
-        r: Math.max(1.8, p.radius * renderScale * widthMult * taper),
+        r: Math.max(1.1, p.radius * renderScale * widthMult * taper),
       });
     }
 
@@ -363,7 +369,7 @@ export function buildStreamRibbons(
       }
 
       const r = pts[i].r;
-      const rOut = r + Math.max(1.1, 1.5 * renderScale);
+      const rOut = r + Math.max(0.65, 0.85 * renderScale);
 
       leftBody.push(pts[i].x + nx * r, pts[i].y + ny * r);
       rightBody.push(pts[i].x - nx * r, pts[i].y - ny * r);

@@ -190,6 +190,8 @@ export class GameEngine {
   private hitThisStep = false;
   private missThisStep = false;
   private missDropTimer = 0;
+  private isForkActive = false;
+  private lastHitTimeSec = -999;
   private cleanliness = 100;
   private ceilingHits = 0;
   private hitsPerfect = 0;
@@ -303,9 +305,9 @@ export class GameEngine {
         this.charGraphics,
         this.charSprite,
         this.upperArmSprite,
+        this.streamGraphics,
         this.handSprite,
         this.forearmSprite,
-        this.streamGraphics,
         this.toiletFrontGraphics,
         this.fxGraphics,
         this.floatLayer
@@ -715,6 +717,8 @@ export class GameEngine {
     this.hitThisStep = false;
     this.missThisStep = false;
     this.missDropTimer = 0;
+    this.isForkActive = false;
+    this.lastHitTimeSec = -999;
     this.cleanliness = 100;
     this.ceilingHits = 0;
     this.hitsPerfect = 0;
@@ -1082,6 +1086,7 @@ export class GameEngine {
         this.volumeRatio > dMod.dripThreshold
           ? WORLD.emitRateNormal
           : WORLD.emitRateDrip;
+      this.isForkActive = hasBifurcation || dMod.bifurcate;
       this.emitAccumulator += dt * rate;
 
       const pressureBoost = this.squeezeActiveTimer > 0 ? 1.26 : 1.0;
@@ -1447,6 +1452,7 @@ export class GameEngine {
   ): void {
     this.hitsPerfect++;
     this.hitThisStep = true;
+    this.lastHitTimeSec = this.timeSec;
     this.silentStreak = 0;
     if (isMain) this.collectedVolume += 1.0;
     this.combo++;
@@ -1502,6 +1508,7 @@ export class GameEngine {
   private handleInnerWallHit(x: number, y: number, z: number, isMain = true): void {
     this.hitsGood++;
     this.hitThisStep = true;
+    this.lastHitTimeSec = this.timeSec;
     this.bullseyeStreak = 0;
     this.silentStreak++;
     this.silentZoneTimer = 0.75;
@@ -1547,148 +1554,172 @@ export class GameEngine {
     return this.level.env.traits.includes('MORNING_WOOD') ? 0.55 : 1.0;
   }
 
+  private isProtectedByFork(): boolean {
+    return this.isForkActive && this.timeSec - this.lastHitTimeSec <= 0.28;
+  }
+
   private handleLidHit(x: number, y: number, z: number): void {
-    this.hitsMiss++;
-    this.missThisStep = true;
-    this.combo = 0;
-    this.bullseyeStreak = 0;
-    this.silentStreak = 0;
-    this.cleanliness = Math.max(
-      0,
-      this.cleanliness - WORLD.cleanlinessLossRim * this.getCleanLossFactor()
-    );
+    const protectedFork = this.isProtectedByFork();
+    if (!protectedFork) {
+      this.hitsMiss++;
+      this.missThisStep = true;
+      this.combo = 0;
+      this.bullseyeStreak = 0;
+      this.silentStreak = 0;
+      this.cleanliness = Math.max(
+        0,
+        this.cleanliness - WORLD.cleanlinessLossRim * this.getCleanLossFactor()
+      );
+    } else {
+      this.hitThisStep = true;
+    }
     this.sound.playRimHit();
     const isHeavy = this.level.env.gravityG >= 1.8;
-    if (isHeavy) this.impactShake = Math.min(1, this.impactShake + 0.45);
+    if (isHeavy && !protectedFork) this.impactShake = Math.min(1, this.impactShake + 0.45);
     this.spawnSplashBurst(
       x - 0.02,
       y,
       z,
       this.getUrinePal().splash,
-      isHeavy ? 7 : 4,
-      isHeavy ? 2.1 : 1.35
+      isHeavy ? 6 : 3,
+      isHeavy ? 1.9 : 1.2
     );
     if (this.surfaceStains.length < 45) {
       const nearby = this.surfaceStains.find(
-        (st) => st.surface === 'lid' && Math.hypot(st.y - y, st.z - z) < 0.08
+        (st) => st.surface === 'lid' && Math.hypot(st.y - y, st.z - z) < 0.06
       );
       if (nearby) {
-        nearby.radius = Math.min(0.085, nearby.radius + 0.008);
+        nearby.radius = Math.min(0.044, nearby.radius + 0.004);
       } else {
         this.surfaceStains.push({
           id: this.nextDecalId++,
           x,
           y,
           z,
-          radius: 0.038,
+          radius: 0.022,
           surface: 'lid',
         });
       }
     }
-    if (this.hitTextCooldown <= 0) {
+    if (!protectedFork && this.hitTextCooldown <= 0) {
       this.spawnFloatingText('滋到马桶盖!', x, y + 0.16, z, PALETTE.coralAlert, false);
       this.hitTextCooldown = 0.55;
     }
   }
 
   private handleWallHit(x: number, y: number, z: number): void {
-    this.hitsMiss++;
-    this.missThisStep = true;
-    this.combo = 0;
-    this.bullseyeStreak = 0;
-    this.silentStreak = 0;
-    this.cleanliness = Math.max(
-      0,
-      this.cleanliness - WORLD.cleanlinessLossCeiling * 0.7 * this.getCleanLossFactor()
-    );
+    const protectedFork = this.isProtectedByFork();
+    if (!protectedFork) {
+      this.hitsMiss++;
+      this.missThisStep = true;
+      this.combo = 0;
+      this.bullseyeStreak = 0;
+      this.silentStreak = 0;
+      this.cleanliness = Math.max(
+        0,
+        this.cleanliness - WORLD.cleanlinessLossCeiling * 0.7 * this.getCleanLossFactor()
+      );
+    } else {
+      this.hitThisStep = true;
+    }
     this.sound.playWallHit();
     const isHeavy = this.level.env.gravityG >= 1.8;
-    if (isHeavy) this.impactShake = Math.min(1, this.impactShake + 0.4);
+    if (isHeavy && !protectedFork) this.impactShake = Math.min(1, this.impactShake + 0.4);
     this.spawnSplashBurst(
       x - 0.02,
       y,
       z,
       this.getUrinePal().splash,
-      isHeavy ? 7 : 4,
-      isHeavy ? 2.0 : 1.3
+      isHeavy ? 6 : 3,
+      isHeavy ? 1.85 : 1.15
     );
     if (this.surfaceStains.length < 55) {
       const nearby = this.surfaceStains.find(
-        (st) => st.surface === 'wall' && Math.hypot(st.x - x, st.y - y) < 0.14
+        (st) => st.surface === 'wall' && Math.hypot(st.x - x, st.y - y) < 0.10
       );
       if (nearby) {
-        nearby.radius = Math.min(0.11, nearby.radius + 0.01);
+        nearby.radius = Math.min(0.052, nearby.radius + 0.005);
       } else {
         this.surfaceStains.push({
           id: this.nextDecalId++,
           x,
           y,
           z,
-          radius: 0.048,
+          radius: 0.024,
           surface: 'wall',
         });
       }
     }
-    if (this.hitTextCooldown <= 0) {
+    if (!protectedFork && this.hitTextCooldown <= 0) {
       this.spawnFloatingText('滋到墙上了!', x - 0.1, y + 0.12, z, PALETTE.coralAlert, false);
       this.hitTextCooldown = 0.55;
     }
   }
 
   private handleRimHit(x: number, y: number, z: number): void {
-    this.hitsMiss++;
-    this.missThisStep = true;
-    this.combo = 0;
-    this.bullseyeStreak = 0;
-    this.silentStreak = 0;
-    this.cleanliness = Math.max(
-      0,
-      this.cleanliness - WORLD.cleanlinessLossRim * this.getCleanLossFactor()
-    );
+    const protectedFork = this.isProtectedByFork();
+    if (!protectedFork) {
+      this.hitsMiss++;
+      this.missThisStep = true;
+      this.combo = 0;
+      this.bullseyeStreak = 0;
+      this.silentStreak = 0;
+      this.cleanliness = Math.max(
+        0,
+        this.cleanliness - WORLD.cleanlinessLossRim * this.getCleanLossFactor()
+      );
+    } else {
+      this.hitThisStep = true;
+    }
     this.sound.playRimHit();
     const isHeavy = this.level.env.gravityG >= 1.8;
-    if (isHeavy) this.impactShake = Math.min(1, this.impactShake + 0.45);
+    if (isHeavy && !protectedFork) this.impactShake = Math.min(1, this.impactShake + 0.45);
     this.spawnSplashBurst(
       x,
       y,
       z,
       this.getUrinePal().splash,
-      isHeavy ? 6 : 3,
-      isHeavy ? 1.85 : 1.0
+      isHeavy ? 5 : 3,
+      isHeavy ? 1.75 : 1.0
     );
 
     const nearby = this.rimStains.find((s) => Math.hypot(s.x - x, s.z - z) < 0.08);
     if (nearby) {
-      nearby.radius = Math.min(0.09, nearby.radius + 0.008);
+      nearby.radius = Math.min(0.075, nearby.radius + 0.006);
     } else if (this.rimStains.length < WORLD.maxRimStains) {
-      this.rimStains.push({ id: this.nextDecalId++, x, z, radius: 0.042 });
+      this.rimStains.push({ id: this.nextDecalId++, x, z, radius: 0.032 });
     }
-    if (this.hitTextCooldown <= 0) {
+    if (!protectedFork && this.hitTextCooldown <= 0) {
       this.spawnFloatingText('滋到马桶圈!', x, y + 0.18, z, PALETTE.coralAlert, false);
       this.hitTextCooldown = 0.55;
     }
   }
 
   private handleFloorHit(x: number, z: number): void {
-    this.hitsMiss++;
-    this.missThisStep = true;
-    this.combo = 0;
-    this.bullseyeStreak = 0;
-    this.silentStreak = 0;
-    this.cleanliness = Math.max(
-      0,
-      this.cleanliness - WORLD.cleanlinessLossFloor * this.getCleanLossFactor()
-    );
+    const protectedFork = this.isProtectedByFork();
+    if (!protectedFork) {
+      this.hitsMiss++;
+      this.missThisStep = true;
+      this.combo = 0;
+      this.bullseyeStreak = 0;
+      this.silentStreak = 0;
+      this.cleanliness = Math.max(
+        0,
+        this.cleanliness - WORLD.cleanlinessLossFloor * this.getCleanLossFactor()
+      );
+    } else {
+      this.hitThisStep = true;
+    }
     this.sound.playFloorHit();
     const isHeavy = this.level.env.gravityG >= 1.8;
-    if (isHeavy) this.impactShake = Math.min(1, this.impactShake + 0.5);
+    if (isHeavy && !protectedFork) this.impactShake = Math.min(1, this.impactShake + 0.5);
     this.spawnSplashBurst(
       x,
       0.02,
       z,
       this.getUrinePal().splash,
-      isHeavy ? 8 : 4,
-      isHeavy ? 1.95 : 1.05
+      isHeavy ? 6 : 3,
+      isHeavy ? 1.8 : 1.0
     );
 
     // Clamp decals inside room area for nice incident map rendering
@@ -2374,22 +2405,22 @@ export class GameEngine {
     for (const st of this.surfaceStains) {
       const sp = this.proj(st.x, st.y, st.z);
       const radPx = st.radius * WORLD.pixelsPerMeter * s;
-      const rx = radPx * 0.74;
-      const ry = radPx * 1.12;
-      const dripPoly = getWallDripPoints(sp.sx, sp.sy, rx, ry, st.id, 18);
-      drawPoly2D(dripPoly, urinePal.cssFill, urinePal.cssOutline, 1.3 * s);
-      for (const sat of getSatelliteOffsets(st.id)) {
+      const rx = radPx * 0.65;
+      const ry = radPx * 0.92;
+      const dripPoly = getWallDripPoints(sp.sx, sp.sy, rx, ry, st.id, 16);
+      drawPoly2D(dripPoly, urinePal.cssStain, urinePal.cssStainOutline, 0.7 * s);
+      for (const sat of getSatelliteOffsets(st.id).slice(0, 2)) {
         ctx.beginPath();
         ctx.ellipse(
-          sp.sx + sat.ox * rx * 0.9,
-          sp.sy + sat.oy * ry * 0.75,
-          Math.max(1.2, rx * sat.rScale * 1.1),
-          Math.max(1.4, ry * sat.rScale * 1.25),
+          sp.sx + sat.ox * rx * 0.85,
+          sp.sy + sat.oy * ry * 0.7,
+          Math.max(0.9, rx * sat.rScale * 0.95),
+          Math.max(1.1, ry * sat.rScale * 1.1),
           0,
           0,
           Math.PI * 2
         );
-        ctx.fillStyle = urinePal.cssFill;
+        ctx.fillStyle = urinePal.cssStain;
         ctx.fill();
       }
     }
@@ -2405,8 +2436,8 @@ export class GameEngine {
     const projFb = (x: number, y: number, z: number) => this.proj(x, y, z);
     const hexCss = (n: number) => `#${n.toString(16).padStart(6, '0')}`;
     for (const [list, col, wm] of [
-      [fbSec, hexCss(urinePal.secondary), 0.85],
-      [fbMain, hexCss(urinePal.main), 1.08],
+      [fbSec, hexCss(urinePal.secondary), 0.42],
+      [fbMain, hexCss(urinePal.main), 0.54],
     ] as const) {
       const rbs = buildStreamRibbons(list, projFb, s, wm);
       for (const rb of rbs) {
@@ -3160,37 +3191,36 @@ export class GameEngine {
           .fill({ color: urinePal.highlight, alpha: 0.45 });
       }
 
-      // Vertical gravity-dripping stains on upright toilet lid & back/right walls
+      // Subtle natural wet stains on upright toilet lid & back/right walls
       for (const st of this.surfaceStains) {
         const sp = this.proj(st.x, st.y, st.z);
         const radPx = st.radius * WORLD.pixelsPerMeter * s;
-        const rx = radPx * 0.74;
-        const ry = radPx * 1.12;
-        const dripPoly = getWallDripPoints(sp.sx, sp.sy, rx, ry, st.id, 18);
+        const rx = radPx * 0.65;
+        const ry = radPx * 0.92;
+        const dripPoly = getWallDripPoints(sp.sx, sp.sy, rx, ry, st.id, 16);
         front
           .poly(dripPoly)
-          .fill({ color: urinePal.stain, alpha: 0.86 })
-          .stroke({ color: urinePal.outline, width: 1.3 * s, alpha: 0.72, join: 'round' });
-        // Satellite clinging droplets around impact spot
-        for (const sat of getSatelliteOffsets(st.id)) {
+          .fill({ color: urinePal.stain, alpha: 0.44 })
+          .stroke({ color: urinePal.outline, width: 0.7 * s, alpha: 0.24, join: 'round' });
+        // Tiny satellite wet specks
+        for (const sat of getSatelliteOffsets(st.id).slice(0, 2)) {
           front
             .ellipse(
-              sp.sx + sat.ox * rx * 0.9,
-              sp.sy + sat.oy * ry * 0.75,
-              Math.max(1.2, rx * sat.rScale * 1.1),
-              Math.max(1.4, ry * sat.rScale * 1.25)
+              sp.sx + sat.ox * rx * 0.85,
+              sp.sy + sat.oy * ry * 0.7,
+              Math.max(0.9, rx * sat.rScale * 0.95),
+              Math.max(1.1, ry * sat.rScale * 1.1)
             )
-            .fill({ color: urinePal.stain, alpha: 0.8 })
-            .stroke({ color: urinePal.outline, width: 0.9 * s, alpha: 0.55 });
+            .fill({ color: urinePal.stain, alpha: 0.36 });
         }
-        // Subtle vertical wet specular streak on the drip
+        // Faint thin vertical sheen
         front
-          .moveTo(sp.sx - rx * 0.24, sp.sy - ry * 0.42)
-          .quadraticCurveTo(sp.sx - rx * 0.3, sp.sy, sp.sx - rx * 0.14, sp.sy + ry * 0.52)
+          .moveTo(sp.sx - rx * 0.22, sp.sy - ry * 0.36)
+          .lineTo(sp.sx - rx * 0.16, sp.sy + ry * 0.34)
           .stroke({
             color: urinePal.highlight,
-            width: Math.max(1.1, 1.8 * s),
-            alpha: 0.46,
+            width: Math.max(0.8, 1.1 * s),
+            alpha: 0.26,
             cap: 'round',
           });
       }
@@ -3501,17 +3531,8 @@ export class GameEngine {
         this.handSprite.rotation = -rig.handAngleRad;
       }
 
-      // Sweat drops & tension arc for Morning Wood
+      // Sweat drop for Morning Wood
       if (isMorningWood && !isSlipping) {
-        const pivot = this.getFlashlightPivotWorldPos();
-        const pivotPt = this.proj(pivot.x, pivot.y, pivot.z);
-        const angleRad = (-this.actualPitchDeg * Math.PI) / 180;
-        const arcStart = Math.min(-Math.PI * 0.42, angleRad);
-        const arcEnd = Math.max(-Math.PI * 0.42, angleRad);
-        g.beginPath()
-          .arc(pivotPt.sx + jitterX, pivotPt.sy, 69 * s, arcStart, arcEnd)
-          .stroke({ color: PALETTE.coralAlert, width: 3.5 * s, alpha: 0.85 });
-
         const dropY = py - 368 * s + Math.sin(this.timeSec * 8) * 3 * s;
         g.beginPath()
           .circle(px - 22 * s, dropY, 4.5 * s)
@@ -3639,15 +3660,6 @@ export class GameEngine {
       .moveTo(midX, midY)
       .lineTo(tipX, tipY)
       .stroke({ color: PALETTE.goldenStream, width: 12 * s, cap: 'butt' });
-
-    if (isMorningWood) {
-      // Red pitch angle tension arc near flashlight
-      const arcStart = Math.min(-Math.PI * 0.42, angleRad);
-      const arcEnd = Math.max(-Math.PI * 0.42, angleRad);
-      g.beginPath()
-        .arc(emitOrigin.sx, emitOrigin.sy, 50 * s, arcStart, arcEnd)
-        .stroke({ color: PALETTE.coralAlert, width: 3 * s, alpha: 0.85 });
-    }
   }
 
   private renderStreamAndPreview(): void {
@@ -3736,7 +3748,7 @@ export class GameEngine {
     const secStreamColor = urinePal.secondary;
     const outlineColor = urinePal.outline;
     const highlightColor = urinePal.highlight;
-    const widthMult = isHeavyGravity ? 1.24 : 1.08;
+    const widthMult = isHeavyGravity ? 0.62 : 0.54;
 
     const mainParticles: UrineParticle[] = [];
     const secParticles: UrineParticle[] = [];
@@ -3750,20 +3762,20 @@ export class GameEngine {
 
     if (isLowGravity) {
       // Moon / Asteroid: slow-motion luminous pearl-chain droplets with delicate connecting shimmer
-      const lowRibbons = buildStreamRibbons(mainParticles, projFn, s, 0.42);
+      const lowRibbons = buildStreamRibbons(mainParticles, projFn, s, 0.24);
       for (const rb of lowRibbons) {
-        g.poly(rb.bodyPoly).fill({ color: highlightColor, alpha: 0.24 });
+        g.poly(rb.bodyPoly).fill({ color: highlightColor, alpha: 0.22 });
       }
       for (const p of this.pool.pool) {
         if (!p.active) continue;
         const curr = this.proj(p.x, p.y, p.z);
-        const rad = p.radius * s;
+        const rad = p.radius * s * 0.58;
         g.beginPath()
           .circle(curr.sx, curr.sy, rad * 1.15)
-          .fill({ color: p.isMainStream ? mainStreamColor : secStreamColor, alpha: 0.94 })
-          .stroke({ color: highlightColor, width: Math.max(1.2, rad * 0.36), alpha: 0.72 });
+          .fill({ color: p.isMainStream ? mainStreamColor : secStreamColor, alpha: 0.92 })
+          .stroke({ color: highlightColor, width: Math.max(0.9, rad * 0.34), alpha: 0.72 });
         g.beginPath()
-          .circle(curr.sx - rad * 0.3, curr.sy - rad * 0.3, Math.max(1.2, rad * 0.35))
+          .circle(curr.sx - rad * 0.28, curr.sy - rad * 0.28, Math.max(0.8, rad * 0.35))
           .fill({ color: 0xffffff, alpha: 0.7 });
       }
     } else {
@@ -3771,17 +3783,17 @@ export class GameEngine {
         const ribbons = buildStreamRibbons(list, projFn, s, wMult);
         for (const rb of ribbons) {
           // Outer warm amber comic outline ribbon
-          g.poly(rb.outlinePoly).fill({ color: outlineColor, alpha: 0.82 });
-          g.circle(rb.headX, rb.headY, rb.headR + 1.3 * s).fill({ color: outlineColor, alpha: 0.82 });
-          g.circle(rb.tailX, rb.tailY, rb.tailR + 1.1 * s).fill({ color: outlineColor, alpha: 0.78 });
+          g.poly(rb.outlinePoly).fill({ color: outlineColor, alpha: 0.65 });
+          g.circle(rb.headX, rb.headY, rb.headR + 0.75 * s).fill({ color: outlineColor, alpha: 0.65 });
+          g.circle(rb.tailX, rb.tailY, rb.tailR + 0.65 * s).fill({ color: outlineColor, alpha: 0.6 });
           // Continuous tapered golden liquid body
-          g.poly(rb.bodyPoly).fill({ color: fillCol, alpha: 0.96 });
-          g.circle(rb.headX, rb.headY, rb.headR).fill({ color: fillCol, alpha: 0.96 });
-          g.circle(rb.tailX, rb.tailY, rb.tailR).fill({ color: fillCol, alpha: 0.92 });
+          g.poly(rb.bodyPoly).fill({ color: fillCol, alpha: 0.92 });
+          g.circle(rb.headX, rb.headY, rb.headR).fill({ color: fillCol, alpha: 0.92 });
+          g.circle(rb.tailX, rb.tailY, rb.tailR).fill({ color: fillCol, alpha: 0.88 });
           // Continuous glossy highlight ribbon along upper arc edge
           g.poly(rb.highlightPoly).fill({
             color: highlightColor,
-            alpha: isHeavyGravity ? 0.56 : 0.46,
+            alpha: isHeavyGravity ? 0.5 : 0.4,
           });
         }
         // Single isolated drops (when stream breaks up during drip cutoff)
@@ -3794,11 +3806,11 @@ export class GameEngine {
             curr.sy,
             (curr.sx - prev.sx) * 28,
             (curr.sy - prev.sy) * 28,
-            p.radius * s * 0.95
+            p.radius * s * 0.52
           );
           g.poly(dropPoly)
-            .fill({ color: fillCol, alpha: 0.95 })
-            .stroke({ color: outlineColor, width: Math.max(1, 1.3 * s), alpha: 0.8 });
+            .fill({ color: fillCol, alpha: 0.92 })
+            .stroke({ color: outlineColor, width: Math.max(0.8, 0.9 * s), alpha: 0.65 });
         }
       };
 
