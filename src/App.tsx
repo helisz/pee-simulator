@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { GameEngine } from './game/GameEngine';
+import { preloadUiImages, UI_ASSET_URLS } from './game/assets';
 import { generateLevel } from './game/random';
 import { useGameStore } from './store/useGameStore';
 import { HUD } from './components/HUD';
@@ -21,6 +22,14 @@ export function App() {
   const [showBriefing, setShowBriefing] = useState(false);
   const [paused, setPaused] = useState(false);
   const [assetsReady, setAssetsReady] = useState(false);
+  const [uiAssetsReady, setUiAssetsReady] = useState(false);
+  const [gameProgress, setGameProgress] = useState({ loaded: 0, total: 23 });
+  const [uiProgress, setUiProgress] = useState<{ loaded: number; total: number }>({
+    loaded: 0,
+    total: UI_ASSET_URLS.length,
+  });
+  const [bootTimedOut, setBootTimedOut] = useState(false);
+  const [showBootLoader, setShowBootLoader] = useState(true);
   const [waitingToEnter, setWaitingToEnter] = useState(false);
 
   const hud = useGameStore((s) => s.hud);
@@ -35,6 +44,22 @@ export function App() {
   const setShowInputModal = useGameStore((s) => s.setShowInputModal);
 
   useEffect(() => {
+    let active = true;
+    void preloadUiImages((loaded, total) => {
+      if (active) setUiProgress({ loaded, total });
+    }).then(() => {
+      if (active) setUiAssetsReady(true);
+    });
+    const fallbackTimer = window.setTimeout(() => {
+      if (active) setBootTimedOut(true);
+    }, 8000);
+    return () => {
+      active = false;
+      window.clearTimeout(fallbackTimer);
+    };
+  }, []);
+
+  useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
 
@@ -42,6 +67,7 @@ export function App() {
       onHudUpdate: (snapshot) => useGameStore.getState().updateHud(snapshot),
       onRecordSave: (record) => useGameStore.getState().addRecord(record),
       onPointsEarned: (delta) => useGameStore.getState().addWalletPoints(delta),
+      onAssetsProgress: (loaded, total) => setGameProgress({ loaded, total }),
       onAssetsReady: () => setAssetsReady(true),
       onPauseChange: (isPaused) => setPaused(isPaused),
     });
@@ -53,6 +79,19 @@ export function App() {
       engineRef.current = null;
     };
   }, []);
+
+  const allImagesReady = (assetsReady && uiAssetsReady) || bootTimedOut;
+  const totalAssets = Math.max(1, gameProgress.total + uiProgress.total);
+  const loadedAssets = Math.min(totalAssets, gameProgress.loaded + uiProgress.loaded);
+  const bootPct = allImagesReady
+    ? 100
+    : Math.max(2, Math.min(99, Math.round((loadedAssets / totalAssets) * 100)));
+
+  useEffect(() => {
+    if (!allImagesReady || !showBootLoader) return;
+    const t = window.setTimeout(() => setShowBootLoader(false), 260);
+    return () => window.clearTimeout(t);
+  }, [allImagesReady, showBootLoader]);
 
   // Automatically enter gameplay once preloaded assets are ready
   useEffect(() => {
@@ -252,6 +291,58 @@ export function App() {
           onSwitchMode={setInputMode}
           onClose={() => setShowInputModal(false)}
         />
+      )}
+
+      {/* Initial Fullscreen Preload Screen (fades out once all images load) */}
+      {showBootLoader && (
+        <div
+          className={`fixed inset-0 z-[80] flex flex-col items-center justify-center bg-[#E4F1EC] p-6 transition-opacity duration-300 ${
+            allImagesReady ? 'pointer-events-none opacity-0' : 'opacity-100'
+          }`}
+          style={{
+            backgroundImage:
+              'radial-gradient(rgba(43,58,66,0.08) 1px, transparent 1px)',
+            backgroundSize: '20px 20px',
+          }}
+        >
+          <div className="paper-sheet relative flex w-full max-w-xs flex-col items-center gap-4 px-7 py-8 text-center sm:max-w-sm">
+            <PaperPins size="sm" color="#FFD43B" />
+            <div className="flex flex-col items-center gap-1">
+              <div className="text-3xl font-black tracking-tight text-[#2B3A42] sm:text-4xl">
+                黄金抛物线
+              </div>
+              <div className="text-xs font-bold tracking-[0.22em] text-[#64748B] uppercase">
+                Golden Arc
+              </div>
+            </div>
+
+            <div className="flex w-full flex-col gap-1.5">
+              <div className="relative h-5 w-full overflow-hidden rounded-full border-[2.5px] border-[#2B3A42] bg-[#FFFDF7] shadow-[2px_2px_0_rgba(43,58,66,0.2)]">
+                <div
+                  className="relative h-full rounded-full transition-[width] duration-150 ease-out"
+                  style={{
+                    width: `${bootPct}%`,
+                    background:
+                      'linear-gradient(90deg, #F59F00 0%, #FFD43B 65%, #FFE800 100%)',
+                  }}
+                >
+                  <div className="pointer-events-none absolute inset-x-1 top-0.5 h-1.5 rounded-full bg-white/45" />
+                </div>
+              </div>
+              <div className="flex items-center justify-between text-xs font-black text-[#435763] tabular-nums">
+                <span className="inline-flex items-center gap-1.5">
+                  <Loader2 className="h-3.5 w-3.5 animate-spin text-[#D97706]" />
+                  {allImagesReady ? '准备就绪!' : '正在装载素材...'}
+                </span>
+                <span>{bootPct}%</span>
+              </div>
+            </div>
+
+            <div className="text-xs font-bold text-[#64748B]">
+              {loadedAssets} / {totalAssets} 张贴图已加载
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

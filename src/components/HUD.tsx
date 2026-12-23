@@ -23,6 +23,101 @@ interface HUDProps {
   onOpenPause: () => void;
 }
 
+function estimateComicTextWidth(text: string, fontSize: number, letterSpacing: number): number {
+  let w = 0;
+  for (const ch of text) {
+    // Full-width / CJK characters are wider than ASCII
+    w += ch.charCodeAt(0) > 127 ? fontSize * 1.08 : fontSize * 0.68;
+  }
+  return w + Math.max(0, text.length - 1) * letterSpacing;
+}
+
+function ComicStampText({
+  text,
+  fill,
+  stroke = '#2B3A42',
+  fontSize = 96,
+  strokeWidth = 14,
+  shadowX = 6,
+  shadowY = 6,
+  letterSpacing = 0,
+  italic = true,
+  className = '',
+}: {
+  text: string;
+  fill: string;
+  stroke?: string;
+  fontSize?: number;
+  strokeWidth?: number;
+  shadowX?: number;
+  shadowY?: number;
+  letterSpacing?: number;
+  italic?: boolean;
+  className?: string;
+}) {
+  const padX = strokeWidth + Math.abs(shadowX) + (italic ? fontSize * 0.16 : 6);
+  const padY = strokeWidth + Math.abs(shadowY) + 8;
+  const textW = estimateComicTextWidth(text, fontSize, letterSpacing);
+  const vbW = Math.ceil(textW + padX * 2);
+  const vbH = Math.ceil(fontSize * 1.2 + padY * 2);
+  const cx = vbW / 2;
+  const cy = vbH / 2;
+  const fontFamily =
+    'ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif';
+
+  return (
+    <svg
+      viewBox={`0 0 ${vbW} ${vbH}`}
+      className={`overflow-visible select-none ${className}`}
+      role="img"
+      aria-label={text}
+    >
+      {/* Hard comic drop shadow layer */}
+      {(shadowX !== 0 || shadowY !== 0) && (
+        <text
+          x={cx + shadowX}
+          y={cy + shadowY}
+          textAnchor="middle"
+          dominantBaseline="central"
+          fontSize={fontSize}
+          fontWeight={900}
+          fontStyle={italic ? 'italic' : 'normal'}
+          fontFamily={fontFamily}
+          letterSpacing={letterSpacing}
+          fill={stroke}
+          stroke={stroke}
+          strokeWidth={strokeWidth}
+          strokeLinejoin="round"
+          strokeLinecap="round"
+          style={{ paintOrder: 'stroke fill' }}
+        >
+          {text}
+        </text>
+      )}
+      {/* Foreground text: rounded stroke strictly behind fill */}
+      <text
+        x={cx}
+        y={cy}
+        textAnchor="middle"
+        dominantBaseline="central"
+        fontSize={fontSize}
+        fontWeight={900}
+        fontStyle={italic ? 'italic' : 'normal'}
+        fontFamily={fontFamily}
+        letterSpacing={letterSpacing}
+        fill={fill}
+        stroke={stroke}
+        strokeWidth={strokeWidth}
+        strokeLinejoin="round"
+        strokeLinecap="round"
+        style={{ paintOrder: 'stroke fill' }}
+      >
+        {text}
+      </text>
+    </svg>
+  );
+}
+
 function ProgressSplashTip({
   pct,
   draining,
@@ -573,27 +668,27 @@ export function HUD({ hud, onOpenPause }: HUDProps) {
                 className="animate-dmc-pop flex flex-col items-center"
                 style={{ transform: 'rotate(-8deg)' }}
               >
-                <div
-                  className="text-6xl font-black italic leading-none tracking-tighter sm:text-7xl md:text-8xl"
-                  style={{
-                    color: meta.color,
-                    WebkitTextStroke: '3px #2B3A42',
-                    textShadow: '4px 4px 0 #2B3A42',
-                  }}
-                >
-                  {meta.rank}
-                </div>
-                <div
-                  className="-mt-1 text-xs font-black italic uppercase tracking-widest sm:text-sm"
-                  style={{
-                    color: '#FFFFFF',
-                    WebkitTextStroke: '1px #2B3A42',
-                    textShadow: '2px 2px 0 #2B3A42',
-                  }}
-                >
-                  {meta.title}
-                </div>
-                <div className="mt-1.5 h-2 w-24 overflow-hidden rounded-full border-2 border-[#2B3A42] bg-white/80">
+                <ComicStampText
+                  text={meta.rank}
+                  fill={meta.color}
+                  fontSize={86}
+                  strokeWidth={14}
+                  shadowX={6}
+                  shadowY={6}
+                  letterSpacing={-2}
+                  className="h-20 w-auto sm:h-24 md:h-28"
+                />
+                <ComicStampText
+                  text={meta.title}
+                  fill="#FFFFFF"
+                  fontSize={22}
+                  strokeWidth={6}
+                  shadowX={2.5}
+                  shadowY={2.5}
+                  letterSpacing={1.5}
+                  className="-mt-2 h-6 w-auto sm:h-7"
+                />
+                <div className="mt-1 h-2 w-24 overflow-hidden rounded-full border-2 border-[#2B3A42] bg-white/80">
                   <div
                     className="h-full transition-all duration-75"
                     style={{
@@ -602,16 +697,16 @@ export function HUD({ hud, onOpenPause }: HUDProps) {
                     }}
                   />
                 </div>
-                <div
-                  className="mt-0.5 text-xs font-black"
-                  style={{
-                    color: meta.color,
-                    WebkitTextStroke: '0.6px #2B3A42',
-                    textShadow: '1.5px 1.5px 0 #2B3A42',
-                  }}
-                >
-                  {meta.subtitle}
-                </div>
+                <ComicStampText
+                  text={meta.subtitle}
+                  fill={meta.color}
+                  fontSize={20}
+                  strokeWidth={5.5}
+                  shadowX={2}
+                  shadowY={2}
+                  italic={false}
+                  className="mt-0.5 h-6 w-auto"
+                />
               </div>
             </div>
           );
@@ -624,30 +719,31 @@ export function HUD({ hud, onOpenPause }: HUDProps) {
           const isPrepTitle = hud.fireCountdown > 1.0;
           const num = Math.max(1, Math.min(3, Math.ceil(hud.fireCountdown * 3)));
           return (
-            <div className="pointer-events-none fixed inset-0 z-30 flex items-center justify-center">
+            <div className="pointer-events-none fixed inset-0 z-30 flex items-center justify-center px-4">
               {isPrepTitle ? (
-                <div
-                  key="prep-title"
-                  className="animate-dmc-pop text-6xl font-black italic leading-none tracking-wider sm:text-8xl"
-                  style={{
-                    color: '#FFE800',
-                    WebkitTextStroke: '3.5px #2B3A42',
-                    textShadow: '6px 6px 0 #2B3A42',
-                  }}
-                >
-                  准备阶段
+                <div key="prep-title" className="animate-dmc-pop">
+                  <ComicStampText
+                    text="准备阶段"
+                    fill="#FFE800"
+                    fontSize={92}
+                    strokeWidth={18}
+                    shadowX={8}
+                    shadowY={8}
+                    letterSpacing={6}
+                    className="h-24 w-auto max-w-[92vw] sm:h-36"
+                  />
                 </div>
               ) : (
-                <div
-                  key={num}
-                  className="animate-dmc-pop text-8xl font-black italic leading-none sm:text-9xl"
-                  style={{
-                    color: num === 1 ? '#FF5E3A' : '#FFE800',
-                    WebkitTextStroke: '4px #2B3A42',
-                    textShadow: '6px 6px 0 #2B3A42',
-                  }}
-                >
-                  {num}
+                <div key={num} className="animate-dmc-pop">
+                  <ComicStampText
+                    text={String(num)}
+                    fill={num === 1 ? '#FF5E3A' : '#FFE800'}
+                    fontSize={132}
+                    strokeWidth={22}
+                    shadowX={9}
+                    shadowY={9}
+                    className="h-36 w-auto sm:h-48"
+                  />
                 </div>
               )}
             </div>
@@ -656,17 +752,18 @@ export function HUD({ hud, onOpenPause }: HUDProps) {
 
       {/* Launch ("发射") Big Comic Stamp right after firing starts */}
       {hud.launchBannerActive && (
-        <div className="pointer-events-none fixed inset-0 z-30 flex items-center justify-center">
-          <div
-            key="launch-stamp"
-            className="animate-dmc-pop text-7xl font-black italic leading-none tracking-widest sm:text-9xl"
-            style={{
-              color: '#FF5E3A',
-              WebkitTextStroke: '4px #2B3A42',
-              textShadow: '6px 6px 0 #2B3A42',
-            }}
-          >
-            发射
+        <div className="pointer-events-none fixed inset-0 z-30 flex items-center justify-center px-4">
+          <div key="launch-stamp" className="animate-dmc-pop">
+            <ComicStampText
+              text="发射"
+              fill="#FF5E3A"
+              fontSize={118}
+              strokeWidth={22}
+              shadowX={9}
+              shadowY={9}
+              letterSpacing={12}
+              className="h-32 w-auto max-w-[90vw] sm:h-44"
+            />
           </div>
         </div>
       )}

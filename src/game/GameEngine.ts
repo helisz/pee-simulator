@@ -54,6 +54,7 @@ export interface EngineCallbacks {
   onRecordSave: (record: LevelRecord) => void;
   onPointsEarned?: (delta: number) => void;
   onAssetsReady?: () => void;
+  onAssetsProgress?: (loaded: number, total: number) => void;
   onPauseChange?: (paused: boolean) => void;
 }
 
@@ -290,7 +291,11 @@ export class GameEngine {
       app.stage.addChild(this.worldLayer);
 
       // Load PNG/WebP sprites asynchronously and signal readiness when finished
-      void loadGameTextures().then((loaded) => {
+      void loadGameTextures((loadedCount, totalCount) => {
+        if (!this.destroyed) {
+          this.callbacks.onAssetsProgress?.(loadedCount, totalCount);
+        }
+      }).then((loaded) => {
         if (this.destroyed) return;
         this.assetsReady = true;
         if (loaded) {
@@ -347,7 +352,11 @@ export class GameEngine {
     this.fallbackCanvas = canvas;
     this.fallbackCtx = canvas.getContext('2d');
 
-    void loadFallbackImages().then((imgs) => {
+    void loadFallbackImages((loadedCount, totalCount) => {
+      if (!this.destroyed) {
+        this.callbacks.onAssetsProgress?.(loadedCount, totalCount);
+      }
+    }).then((imgs) => {
       if (this.destroyed) return;
       this.assetsReady = true;
       if (imgs) {
