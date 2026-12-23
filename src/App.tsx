@@ -96,7 +96,10 @@ export function App() {
           yawDeg={hud.playerYawDeg}
           isMorningWood={hud.isMorningWood}
           fireCountdown={hud.fireCountdown}
+          squeezeCooldownRatio={hud.squeezeCooldownRatio}
+          squeezeActive={hud.squeezeActive}
           onBeginFiring={() => engineRef.current?.beginFiring()}
+          onSqueeze={() => engineRef.current?.triggerSqueeze()}
           onMoveChange={(mx, mz) => engineRef.current?.setVirtualMove(mx, mz)}
           onAimChange={(p, y, fromTouch) =>
             engineRef.current?.setAimPitchYaw(p, y, fromTouch)

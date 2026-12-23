@@ -181,6 +181,7 @@ export interface EmitterParams {
   hasBifurcation: boolean;
   isDrunk: boolean;
   diseases?: DiseaseId[];
+  pressureBoost?: number; // >= 1 during squeeze boost
   timeSec: number;
 }
 
@@ -342,6 +343,7 @@ export function computeLaunchVelocity(
     isGhostScared,
     isDrunk,
     diseases,
+    pressureBoost = 1,
     timeSec,
   } = params;
 
@@ -362,24 +364,28 @@ export function computeLaunchVelocity(
   if (volumeRatio > 0.85) {
     curve = 1.0 + ((volumeRatio - 0.85) / 0.15) * 0.35;
   } else if (volumeRatio >= dripCut) {
-    curve = 0.55 + ((volumeRatio - dripCut) / Math.max(0.1, 0.85 - dripCut)) * 0.45;
+    curve = 0.58 + ((volumeRatio - dripCut) / Math.max(0.1, 0.85 - dripCut)) * 0.42;
   } else {
-    curve = 0.18 + (volumeRatio / Math.max(0.05, dripCut)) * 0.37;
-    // Ending drip cutoff
-    if (allowCutoff && Math.sin(timeSec * 22) > 0.2) {
+    curve = 0.22 + (volumeRatio / Math.max(0.05, dripCut)) * 0.36;
+    // Ending drip cutoff (suppressed while actively squeezing to rescue tail!)
+    if (allowCutoff && pressureBoost <= 1.02 && Math.sin(timeSec * 22) > 0.2) {
       return null;
     }
   }
 
   // 3. Final speed & angles (GDD L177-L189) — softened jitter & scatter for fairer overall difficulty
   const morningBoost = isMorningWood ? 1.35 : 1.0;
-  const speed = 3.6 * ageFactor * curve * morningBoost * dMod.speedMult;
+  const speed = 3.6 * ageFactor * curve * morningBoost * dMod.speedMult * pressureBoost;
 
   const shiverOffset = isShivering ? Math.sin(timeSec * 44) * 7.5 : 0;
   const ghostPitch = isGhostScared ? Math.sin(timeSec * 28) * 6.5 : 0;
   const ghostYaw = isGhostScared ? Math.cos(timeSec * 24) * 4.5 : 0;
   const drunkOffset = isDrunk ? Math.sin(timeSec * 2.4) * 4.2 : 0;
   const drunkYawOffset = isDrunk ? Math.cos(timeSec * 2.0) * 3.2 : 0;
+  const squeezeWobblePitch =
+    pressureBoost > 1.02 ? Math.sin(timeSec * 31) * 2.2 : 0;
+  const squeezeWobbleYaw =
+    pressureBoost > 1.02 ? Math.cos(timeSec * 27) * 1.6 : 0;
   const ageJitter =
     includeRandomJitter && age >= 65 ? (Math.random() - 0.5) * 3.0 : 0;
   const scatterPitch =
@@ -399,6 +405,7 @@ export function computeLaunchVelocity(
         shiverOffset +
         ghostPitch +
         drunkOffset +
+        squeezeWobblePitch +
         ageJitter +
         dMod.pitchOffset +
         scatterPitch
@@ -409,6 +416,7 @@ export function computeLaunchVelocity(
     shiverOffset * 0.5 +
     ghostYaw +
     drunkYawOffset +
+    squeezeWobbleYaw +
     dMod.yawOffset +
     scatterYaw;
 

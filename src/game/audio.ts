@@ -213,6 +213,70 @@ export class SoundEngine {
     src.stop(now + 0.065);
   }
 
+  public playSilentCeramicHit(streak = 1): void {
+    if (!this.canPlay(this.lastWallAt, 80) || !this.ctx || !this.noiseBuffer) return;
+    this.lastWallAt = performance.now();
+    const now = this.ctx.currentTime;
+    // Soft silky muted trickle (quiet stealth ceramic sound)
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noiseBuffer;
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(2800 + Math.min(streak, 10) * 60, now);
+    filter.Q.setValueAtTime(4.2, now);
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(0.022, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+    src.connect(filter).connect(gain).connect(this.ctx.destination);
+    src.start(now);
+    src.stop(now + 0.055);
+  }
+
+  public playHeavySplash(): void {
+    if (!this.canPlay(this.lastWaterAt, 70) || !this.ctx || !this.noiseBuffer) return;
+    this.lastWaterAt = performance.now();
+    const now = this.ctx.currentTime;
+    // Deep Jupiter high-gravity thump + splash
+    const osc = this.ctx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(165, now);
+    osc.frequency.exponentialRampToValueAtTime(62, now + 0.11);
+    const oGain = this.ctx.createGain();
+    oGain.gain.setValueAtTime(0.075, now);
+    oGain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+    osc.connect(oGain).connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.13);
+
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noiseBuffer;
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(820, now);
+    filter.Q.setValueAtTime(1.6, now);
+    const nGain = this.ctx.createGain();
+    nGain.gain.setValueAtTime(0.07, now);
+    nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+    src.connect(filter).connect(nGain).connect(this.ctx.destination);
+    src.start(now);
+    src.stop(now + 0.11);
+  }
+
+  public playSqueezeBoost(): void {
+    if (this.muted || !this.ctx || this.ctx.state !== 'running') return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(260, now);
+    osc.frequency.exponentialRampToValueAtTime(640, now + 0.14);
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(0.07, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+    osc.connect(gain).connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.19);
+  }
+
   public playFreeze(): void {
     if (this.muted || !this.ctx || this.ctx.state !== 'running') return;
     const now = this.ctx.currentTime;

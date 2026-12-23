@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
-import { Play, ArrowUp, ArrowDown } from 'lucide-react';
+import { Play, ArrowUp, ArrowDown, Flame } from 'lucide-react';
 import type { GamePhase, InputMode } from '../types/game';
 import { WORLD } from '../game/constants';
 
@@ -11,7 +11,10 @@ interface ControlsProps {
   yawDeg: number;
   isMorningWood: boolean;
   fireCountdown: number;
+  squeezeCooldownRatio: number;
+  squeezeActive: boolean;
   onBeginFiring: () => void;
+  onSqueeze: () => void;
   onMoveChange: (mx: number, mz: number) => void;
   onAimChange: (pitchDeg: number, yawDeg?: number, fromTouch?: boolean) => void;
   onAimRelease: () => void;
@@ -39,7 +42,10 @@ export function Controls({
   pitchDeg,
   yawDeg,
   fireCountdown,
+  squeezeCooldownRatio,
+  squeezeActive,
   onBeginFiring,
+  onSqueeze,
   onMoveChange,
   onAimChange,
   onAimRelease,
@@ -256,6 +262,42 @@ export function Controls({
             {!isTouch && (
               <span className="border border-[#2B3A42] bg-[#2B3A42] px-2.5 py-0.5 text-[10px] font-bold text-[#FFD43B]">
                 空格 Space
+              </span>
+            )}
+          </button>
+        </div>
+      )}
+
+      {/* Bottom-Center Squeeze Pressure Boost Button (only during 'playing') */}
+      {isPlaying && (
+        <div className="pointer-events-none fixed bottom-4 left-1/2 z-30 -translate-x-1/2 sm:bottom-6">
+          <button
+            id="btn-squeeze-boost"
+            type="button"
+            disabled={squeezeCooldownRatio > 0}
+            onClick={onSqueeze}
+            className={`pointer-events-auto relative overflow-hidden border-[2.5px] border-[#2B3A42] px-5 py-2.5 text-center shadow-[3px_3px_0_#2B3A42] transition-transform active:translate-y-0.5 sm:px-7 sm:py-3 ${
+              squeezeActive
+                ? 'bg-[#FFE800] text-[#2B3A42]'
+                : squeezeCooldownRatio > 0
+                ? 'cursor-not-allowed bg-[#E9ECEF] text-[#64748B]'
+                : 'bg-[#FFD43B] text-[#2B3A42] hover:bg-[#FFE066]'
+            }`}
+          >
+            {squeezeCooldownRatio > 0 && (
+              <div
+                aria-hidden
+                className="pointer-events-none absolute inset-y-0 left-0 bg-[#2B3A42]/15 transition-[width] duration-75"
+                style={{ width: `${Math.round(squeezeCooldownRatio * 100)}%` }}
+              />
+            )}
+            <span className="relative z-10 flex items-center justify-center gap-1.5 text-sm font-black whitespace-nowrap sm:text-base">
+              <Flame className="h-4 w-4 shrink-0 sm:h-5 sm:w-5" />
+              {squeezeActive ? '加压中!' : squeezeCooldownRatio > 0 ? '蓄压冷却' : '挤一挤'}
+            </span>
+            {!isTouch && (
+              <span className="relative z-10 mt-0.5 inline-block border border-[#2B3A42] bg-[#2B3A42] px-2 py-0.5 text-xs font-bold text-[#FFD43B]">
+                Space
               </span>
             )}
           </button>

@@ -164,6 +164,11 @@ export interface HudSnapshot {
   isFreezingEnv: boolean;
   isColdEnv: boolean;
   aimDistanceStatus: 'optimal' | 'too_close' | 'too_far';
+  squeezeCooldownRatio: number; // 0 ready, 1 full cooldown
+  squeezeActive: boolean;
+  needStepForward: boolean;
+  isSilentZone: boolean;
+  bullseyeStreak: number;
   ceilingWarnRatio: number; // 0..1
   orbitHeight: number; // meters above floor
   hitsPerfect: number;

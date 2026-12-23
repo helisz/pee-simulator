@@ -398,6 +398,30 @@ export function HUD({ hud, onOpenPause }: HUDProps) {
             </span>
           )}
 
+          {hud.needStepForward && (
+            <span className="animate-alert-shake inline-flex items-center gap-1 border-2 border-[#2B3A42] bg-[#FFD43B] px-2.5 py-0.5 text-xs font-black text-[#2B3A42] shadow-[2px_2px_0_#2B3A42]">
+              压力见底 · 往前凑!
+            </span>
+          )}
+
+          {hud.squeezeActive && (
+            <span className="inline-flex items-center gap-1 border-2 border-[#2B3A42] bg-[#FFE800] px-2 py-0.5 text-xs font-black text-[#2B3A42]">
+              加压冲刺!
+            </span>
+          )}
+
+          {hud.isSilentZone && (
+            <span className="inline-flex items-center gap-1 border-2 border-[#2B3A42] bg-[#E6FCF5] px-2 py-0.5 text-xs font-black text-[#099268]">
+              静音消音
+            </span>
+          )}
+
+          {hud.bullseyeStreak >= 15 && (
+            <span className="inline-flex items-center gap-1 border-2 border-[#2B3A42] bg-[#FFF9DB] px-2 py-0.5 text-xs font-black text-[#D97706]">
+              靶心 x{Math.min(2.5, 1 + Math.floor(hud.bullseyeStreak / 15) * 0.25).toFixed(2)}
+            </span>
+          )}
+
           {hud.orbitHeight > 0.15 && (
             <span className="border-2 border-[#2B3A42] bg-[#2B3A42] px-2 py-0.5 text-xs font-black text-[#FFE800]">
               失重 +{hud.orbitHeight}m

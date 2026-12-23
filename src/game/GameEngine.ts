@@ -108,7 +108,7 @@ export class GameEngine {
   // Player state (logical meters)
   private playerX = 0.82;
   private playerY = 0; // > 0 during Orbit Escape
-  private playerZ = 0.45;
+  private playerZ = 0.6;
   private playerPitchDeg = 22;
   private actualPitchDeg = 22;
   private playerYawDeg = 0;
@@ -134,6 +134,12 @@ export class GameEngine {
   private sparkFlash = 0;
   private ripplePhase = 0;
 
+  // Squeeze pressure boost (risk/reward tail rescue)
+  private squeezeActiveTimer = 0;
+  private squeezeCooldown = 0;
+  private readonly squeezeDurationSec = 0.9;
+  private readonly squeezeCooldownSec = 2.6;
+
   // Shivering state
   private shiverCooldown = 4.5;
   private ghostWillAppear = false;
@@ -148,6 +154,10 @@ export class GameEngine {
   private score = 0;
   private combo = 0;
   private maxCombo = 0;
+  private bullseyeStreak = 0;
+  private silentStreak = 0;
+  private silentZoneTimer = 0;
+  private impactShake = 0;
   private styleMeter = 0;
   private maxStyleMeter = 0;
   private hitThisStep = false;
@@ -617,6 +627,12 @@ export class GameEngine {
     this.emitAccumulator = 0;
     this.hitTextCooldown = 0;
     this.sparkFlash = 0;
+    this.squeezeActiveTimer = 0;
+    this.squeezeCooldown = 0;
+    this.bullseyeStreak = 0;
+    this.silentStreak = 0;
+    this.silentZoneTimer = 0;
+    this.impactShake = 0;
 
     this.shiverActiveTimer = 0;
     this.shiverCooldown = this.level.env.temperature <= 0 ? 2.4 : 4.5;
@@ -681,7 +697,21 @@ export class GameEngine {
     this.keys.add(code);
     if (code === 'Space' && this.phase === 'aiming') {
       this.beginFiring();
+    } else if (code === 'Space' && this.phase === 'playing') {
+      this.triggerSqueeze();
     }
+  }
+
+  public triggerSqueeze(): void {
+    if (this.paused || this.phase !== 'playing' || this.volumeRatio <= 0) return;
+    if (this.squeezeCooldown > 0) return;
+    this.sound.unlock();
+    this.squeezeActiveTimer = this.squeezeDurationSec;
+    this.squeezeCooldown = this.squeezeCooldownSec;
+    this.sound.playSqueezeBoost();
+    const e = this.getEmitterWorldPos();
+    this.spawnFloatingText('加压冲刺!', e.x + 0.12, e.y + 0.25, e.z, 0xffe800, true);
+    this.pushHudSnapshot();
   }
 
   private handleKeyUp(e: KeyboardEvent): void {
@@ -702,6 +732,10 @@ export class GameEngine {
     this.ripplePhase += dt * 4.5;
     this.sparkFlash = Math.max(0, this.sparkFlash - dt * 3.5);
     this.hitTextCooldown = Math.max(0, this.hitTextCooldown - dt);
+    this.squeezeActiveTimer = Math.max(0, this.squeezeActiveTimer - dt);
+    this.squeezeCooldown = Math.max(0, this.squeezeCooldown - dt);
+    this.silentZoneTimer = Math.max(0, this.silentZoneTimer - dt);
+    this.impactShake = Math.max(0, this.impactShake - dt * 5.5);
 
     if (this.phase === 'aiming') {
       // Allow player to walk to find the optimal sweet-spot distance before firing (timer & bladder stay frozen)
@@ -918,6 +952,10 @@ export class GameEngine {
           : WORLD.emitRateDrip;
       this.emitAccumulator += dt * rate;
 
+      const pressureBoost = this.squeezeActiveTimer > 0 ? 1.26 : 1.0;
+      const isHeavyGravity = env.gravityG >= 1.8;
+      const isLowGravity = env.gravityG <= 0.25;
+
       while (this.emitAccumulator >= 1) {
         this.emitAccumulator -= 1;
         const launch = computeLaunchVelocity({
@@ -931,6 +969,7 @@ export class GameEngine {
           hasBifurcation: hasBifurcation || dMod.bifurcate,
           isDrunk,
           diseases: env.diseases,
+          pressureBoost,
           timeSec: this.timeSec,
         });
 
@@ -938,8 +977,12 @@ export class GameEngine {
           const gravityScale = this.getGravityScale(isMorningWood);
           this.actualPitchDeg = launch.finalPitchDeg;
           this.emittedCount++;
+          const planetRadiusMult = isHeavyGravity ? 1.22 : isLowGravity ? 1.12 : 1.0;
           const baseRadius =
-            (this.volumeRatio > dMod.dripThreshold ? 4.8 : 3.2) * dMod.radiusScale;
+            (this.volumeRatio > dMod.dripThreshold ? 4.8 : 3.2) *
+            dMod.radiusScale *
+            planetRadiusMult *
+            (pressureBoost > 1 ? 1.08 : 1);
           this.pool.spawn({
             x: emitterX,
             y: emitterY,
@@ -953,13 +996,17 @@ export class GameEngine {
             gravityScale,
           });
 
-          // Bifurcation secondary stream (trait or active disease)
+          // Coherent bifurcation secondary stream (smoothly swaying fork instead of noisy spray)
           if (hasBifurcation || dMod.bifurcate) {
-            const sideSign = Math.random() > 0.5 ? 1 : -1;
-            const spreadRad = ((10 + Math.random() * 8) * sideSign * Math.PI) / 180;
-            const pitchRad = ((launch.finalPitchDeg + (Math.random() - 0.5) * 8) * Math.PI) / 180;
+            const sideSign = Math.sin(this.timeSec * 1.35) >= 0 ? 1 : -1;
+            const forkAngle = 11.5 + Math.sin(this.timeSec * 3.1) * 3.2 + (Math.random() - 0.5) * 1.4;
+            const spreadRad = (forkAngle * sideSign * Math.PI) / 180;
+            const pitchRad =
+              ((launch.finalPitchDeg + Math.cos(this.timeSec * 2.7) * 2.4 + (Math.random() - 0.5) * 1.6) *
+                Math.PI) /
+              180;
             const yawRad = (launch.finalYawDeg * Math.PI) / 180 + spreadRad;
-            const secSpeed = launch.speed * 0.75;
+            const secSpeed = launch.speed * 0.78;
             this.pool.spawn({
               x: emitterX,
               y: emitterY,
@@ -967,7 +1014,7 @@ export class GameEngine {
               vx: secSpeed * Math.cos(pitchRad) * Math.cos(yawRad),
               vy: secSpeed * Math.sin(pitchRad),
               vz: secSpeed * Math.cos(pitchRad) * Math.sin(yawRad),
-              radius: 3.1 * dMod.radiusScale,
+              radius: 3.1 * dMod.radiusScale * planetRadiusMult,
               maxAge: 4.2,
               isMainStream: false,
               gravityScale,
@@ -1062,7 +1109,7 @@ export class GameEngine {
     const fill = this.getToiletFillRatio();
     const currentWaterY =
       WORLD.toiletWaterY + (WORLD.toiletWaterMaxY - WORLD.toiletWaterY) * fill;
-    const waterExpand = 1 + fill * 0.24;
+    const waterExpand = 1 + fill * 0.14;
 
     for (const p of this.pool.pool) {
       if (!p.active) continue;
@@ -1125,7 +1172,7 @@ export class GameEngine {
         const hitX = p.prevX + (p.x - p.prevX) * t;
         const hitZ = p.prevZ + (p.z - p.prevZ) * t;
 
-        const waterScale = (this.level.env.traits.includes('SEAT_DOWN') ? 0.85 : 1.08) * waterExpand;
+        const waterScale = (this.level.env.traits.includes('SEAT_DOWN') ? 0.80 : 0.98) * waterExpand;
         const inWaterZone = isInsideEllipse(
           hitX,
           hitZ,
@@ -1149,7 +1196,7 @@ export class GameEngine {
             (hitZ - cz) / WORLD.toiletRimRz
           );
           if (distRatio < 0.86) {
-            // Inner ceramic wall -> GOOD (+50), slides down into water!
+            // Inner ceramic wall -> Silent Zone (+70), slides down into water!
             p.active = false;
             this.handleInnerWallHit(hitX, WORLD.toiletRimY - 0.02, hitZ, p.isMainStream);
             continue;
@@ -1168,7 +1215,7 @@ export class GameEngine {
         const t = denom > 0.0001 ? (p.prevY - currentWaterY) / denom : 0;
         const hitX = p.prevX + (p.x - p.prevX) * t;
         const hitZ = p.prevZ + (p.z - p.prevZ) * t;
-        const waterScale = (this.level.env.traits.includes('SEAT_DOWN') ? 0.92 : 1.18) * waterExpand;
+        const waterScale = (this.level.env.traits.includes('SEAT_DOWN') ? 0.86 : 1.04) * waterExpand;
 
         if (
           isInsideEllipse(
@@ -1180,8 +1227,16 @@ export class GameEngine {
             WORLD.toiletWaterRz * waterScale
           )
         ) {
+          const isBullseye = isInsideEllipse(
+            hitX,
+            hitZ,
+            cx,
+            cz,
+            WORLD.toiletWaterRx * 0.56,
+            WORLD.toiletWaterRz * 0.56
+          );
           p.active = false;
-          this.handleWaterHit(hitX, currentWaterY, hitZ, p.isMainStream);
+          this.handleWaterHit(hitX, currentWaterY, hitZ, p.isMainStream, isBullseye);
           continue;
         }
       }
@@ -1250,20 +1305,63 @@ export class GameEngine {
     }
   }
 
-  private handleWaterHit(x: number, y: number, z: number, isMain = true): void {
+  private handleWaterHit(
+    x: number,
+    y: number,
+    z: number,
+    isMain = true,
+    isBullseye = false
+  ): void {
     this.hitsPerfect++;
     this.hitThisStep = true;
+    this.silentStreak = 0;
     if (isMain) this.collectedVolume += 1.0;
     this.combo++;
     if (this.combo > this.maxCombo) this.maxCombo = this.combo;
+    if (isBullseye) {
+      this.bullseyeStreak++;
+    } else {
+      this.bullseyeStreak = Math.max(0, this.bullseyeStreak - 1);
+    }
     this.cleanliness = Math.min(100, this.cleanliness + WORLD.cleanlinessGainWater);
-    this.addStyle(GAME_CONFIG.styleGainWater);
-    const bonus = Math.min(2, 1 + Math.floor(this.combo / 25) * 0.25);
-    this.score += Math.round(100 * bonus);
-    this.sound.playWaterHit(this.combo);
-    // Clean hit: NO splash burst (splashes only occur on miss)
+    const bullseyeMult = isBullseye
+      ? Math.min(2.5, 1 + Math.floor(this.bullseyeStreak / 15) * 0.25)
+      : 1;
+    this.addStyle(GAME_CONFIG.styleGainWater + (isBullseye ? 1.1 : 0));
+    const bonus = Math.min(2, 1 + Math.floor(this.combo / 25) * 0.25) * bullseyeMult;
+    const pts = Math.round(100 * bonus);
+    this.score += pts;
+
+    const isHeavyGravity = this.level.env.gravityG >= 1.8;
+    const isLowGravity = this.level.env.gravityG <= 0.25;
+    if (isHeavyGravity) {
+      this.sound.playHeavySplash();
+      this.impactShake = Math.min(1, this.impactShake + 0.35);
+      // Jupiter heavy impact creates dramatic foam burst even on water hit
+      if (Math.random() < 0.35) {
+        this.spawnSplashBurst(x, y + 0.03, z, 0xfff3bf, 3, 2.35);
+      }
+    } else {
+      this.sound.playWaterHit(this.combo);
+      if (isLowGravity && Math.random() < 0.18) {
+        // Moon/Asteroid floating pearl micro-droplet
+        this.spawnSplashBurst(x, y + 0.03, z, 0xfff3bf, 1, 0.75);
+      }
+    }
+
     if (this.hitTextCooldown <= 0) {
-      this.spawnFloatingText('+100 PERFECT!', x, y + 0.34, z, 0xffd43b, true);
+      if (isBullseye && this.bullseyeStreak >= 15) {
+        this.spawnFloatingText(
+          `+${pts} 靶心连击 x${bullseyeMult.toFixed(2)}!`,
+          x,
+          y + 0.36,
+          z,
+          0xffe800,
+          true
+        );
+      } else {
+        this.spawnFloatingText(`+${pts} PERFECT!`, x, y + 0.34, z, 0xffd43b, true);
+      }
       this.hitTextCooldown = 0.42;
     }
   }
@@ -1271,18 +1369,37 @@ export class GameEngine {
   private handleInnerWallHit(x: number, y: number, z: number, isMain = true): void {
     this.hitsGood++;
     this.hitThisStep = true;
-    if (isMain) this.collectedVolume += 0.85;
+    this.bullseyeStreak = 0;
+    this.silentStreak++;
+    this.silentZoneTimer = 0.75;
+    if (isMain) this.collectedVolume += 0.88;
+    this.combo++;
+    if (this.combo > this.maxCombo) this.maxCombo = this.combo;
     this.cleanliness = Math.min(
       100,
       this.cleanliness + WORLD.cleanlinessGainInnerWall
     );
-    this.addStyle(GAME_CONFIG.styleGainInnerWall);
-    this.score += 50;
-    this.sound.playWallHit();
-    // Clean hit: NO splash burst
+    const isStealthMood =
+      this.level.env.temperature <= 8 ||
+      (this.ghostElapsed >= 0 && this.ghostElapsed < 1.8);
+    const silentBonus =
+      (this.silentStreak >= 6 ? 25 : 0) + (isStealthMood ? 30 : 0);
+    const pts = 70 + silentBonus;
+    this.addStyle(
+      GAME_CONFIG.styleGainInnerWall + (this.silentStreak >= 6 ? 1.0 : 0.4)
+    );
+    this.score += pts;
+    this.sound.playSilentCeramicHit(this.silentStreak);
+    // Clean silent hit: NO splash burst
     if (this.hitTextCooldown <= 0) {
-      this.spawnFloatingText('+50 GOOD', x, y + 0.28, z, 0x2b3a42, false);
-      this.hitTextCooldown = 0.52;
+      const label =
+        isStealthMood
+          ? `+${pts} 潜行消音!`
+          : this.silentStreak >= 6
+          ? `+${pts} 静音大师`
+          : `+${pts} 静音内壁`;
+      this.spawnFloatingText(label, x, y + 0.28, z, 0x20c997, this.silentStreak >= 6);
+      this.hitTextCooldown = 0.5;
     }
   }
 
@@ -1294,12 +1411,23 @@ export class GameEngine {
     this.hitsMiss++;
     this.missThisStep = true;
     this.combo = 0;
+    this.bullseyeStreak = 0;
+    this.silentStreak = 0;
     this.cleanliness = Math.max(
       0,
       this.cleanliness - WORLD.cleanlinessLossRim * this.getCleanLossFactor()
     );
     this.sound.playRimHit();
-    this.spawnSplashBurst(x - 0.02, y, z, PALETTE.goldenStream, 4, 1.35);
+    const isHeavy = this.level.env.gravityG >= 1.8;
+    if (isHeavy) this.impactShake = Math.min(1, this.impactShake + 0.45);
+    this.spawnSplashBurst(
+      x - 0.02,
+      y,
+      z,
+      PALETTE.goldenStream,
+      isHeavy ? 7 : 4,
+      isHeavy ? 2.1 : 1.35
+    );
     if (this.surfaceStains.length < 45) {
       const nearby = this.surfaceStains.find(
         (st) => st.surface === 'lid' && Math.hypot(st.y - y, st.z - z) < 0.08
@@ -1327,12 +1455,23 @@ export class GameEngine {
     this.hitsMiss++;
     this.missThisStep = true;
     this.combo = 0;
+    this.bullseyeStreak = 0;
+    this.silentStreak = 0;
     this.cleanliness = Math.max(
       0,
       this.cleanliness - WORLD.cleanlinessLossCeiling * 0.7 * this.getCleanLossFactor()
     );
     this.sound.playWallHit();
-    this.spawnSplashBurst(x - 0.02, y, z, PALETTE.stainYellow, 4, 1.3);
+    const isHeavy = this.level.env.gravityG >= 1.8;
+    if (isHeavy) this.impactShake = Math.min(1, this.impactShake + 0.4);
+    this.spawnSplashBurst(
+      x - 0.02,
+      y,
+      z,
+      PALETTE.stainYellow,
+      isHeavy ? 7 : 4,
+      isHeavy ? 2.0 : 1.3
+    );
     if (this.surfaceStains.length < 55) {
       const nearby = this.surfaceStains.find(
         (st) => st.surface === 'wall' && Math.hypot(st.x - x, st.y - y) < 0.14
@@ -1360,12 +1499,23 @@ export class GameEngine {
     this.hitsMiss++;
     this.missThisStep = true;
     this.combo = 0;
+    this.bullseyeStreak = 0;
+    this.silentStreak = 0;
     this.cleanliness = Math.max(
       0,
       this.cleanliness - WORLD.cleanlinessLossRim * this.getCleanLossFactor()
     );
     this.sound.playRimHit();
-    this.spawnSplashBurst(x, y, z, PALETTE.stainYellow, 3, 1.0);
+    const isHeavy = this.level.env.gravityG >= 1.8;
+    if (isHeavy) this.impactShake = Math.min(1, this.impactShake + 0.45);
+    this.spawnSplashBurst(
+      x,
+      y,
+      z,
+      PALETTE.stainYellow,
+      isHeavy ? 6 : 3,
+      isHeavy ? 1.85 : 1.0
+    );
 
     const nearby = this.rimStains.find((s) => Math.hypot(s.x - x, s.z - z) < 0.08);
     if (nearby) {
@@ -1383,12 +1533,24 @@ export class GameEngine {
     this.hitsMiss++;
     this.missThisStep = true;
     this.combo = 0;
+    this.bullseyeStreak = 0;
+    this.silentStreak = 0;
     this.cleanliness = Math.max(
       0,
       this.cleanliness - WORLD.cleanlinessLossFloor * this.getCleanLossFactor()
     );
     this.sound.playFloorHit();
-    this.spawnSplashBurst(x, 0.02, z, PALETTE.goldenStream, 4, 1.05);
+    const isHeavy = this.level.env.gravityG >= 1.8;
+    const isMars = this.level.env.gravityG > 0.25 && this.level.env.gravityG < 0.6;
+    if (isHeavy) this.impactShake = Math.min(1, this.impactShake + 0.5);
+    this.spawnSplashBurst(
+      x,
+      0.02,
+      z,
+      isMars ? 0xffa94d : PALETTE.goldenStream,
+      isHeavy ? 8 : 4,
+      isHeavy ? 1.95 : 1.05
+    );
 
     // Clamp decals inside room area for nice incident map rendering
     const dx = Math.max(0.15, Math.min(3.75, x));
@@ -1641,6 +1803,18 @@ export class GameEngine {
       isFreezingEnv: env.temperature <= 0,
       isColdEnv: env.temperature <= 14,
       aimDistanceStatus: this.getAimDistanceInfo().status,
+      squeezeCooldownRatio: Math.max(
+        0,
+        Math.min(1, this.squeezeCooldown / this.squeezeCooldownSec)
+      ),
+      squeezeActive: this.squeezeActiveTimer > 0,
+      needStepForward:
+        this.phase === 'playing' &&
+        this.volumeRatio > 0 &&
+        this.volumeRatio < 0.36 &&
+        this.getDistanceToToilet() > 1.72,
+      isSilentZone: this.silentZoneTimer > 0,
+      bullseyeStreak: this.bullseyeStreak,
       ceilingWarnRatio: Math.min(
         1,
         this.ceilingHits /
@@ -2317,6 +2491,24 @@ export class GameEngine {
       g.moveTo(guideA.sx, guideA.sy).lineTo(guideB.sx, guideB.sy)
         .stroke({ color: PALETTE.ceramicWhite, width: 2 * s, alpha: 0.45 });
     }
+
+    // Pulsing floor target ring when pressure drops late-round and player should step closer
+    if (
+      this.phase === 'playing' &&
+      this.volumeRatio > 0 &&
+      this.volumeRatio < 0.36 &&
+      this.getDistanceToToilet() > 1.72
+    ) {
+      const pulse = 0.55 + 0.45 * Math.sin(this.timeSec * 7.5);
+      const stepPt = this.proj(1.52, 0.008, 0.34);
+      const rx = (28 + pulse * 10) * s;
+      const ry = rx * WORLD.depthTilt * 0.72;
+      g.ellipse(stepPt.sx, stepPt.sy, rx, ry)
+        .fill({ color: PALETTE.goldenStream, alpha: 0.14 + pulse * 0.12 })
+        .stroke({ color: PALETTE.goldenStream, width: 2.5 * s, alpha: 0.55 + pulse * 0.4 });
+      g.ellipse(stepPt.sx, stepPt.sy, rx * 0.52, ry * 0.52)
+        .stroke({ color: PALETTE.navyDenim, width: 1.8 * s, alpha: 0.45 + pulse * 0.3 });
+    }
   }
 
   private getGravityScale(isMorningWood: boolean): number {
@@ -2447,7 +2639,12 @@ export class GameEngine {
 
   private getFacingYawDeg(): number {
     const e = this.getEmitterWorldPos();
-    return (Math.atan2(WORLD.toiletCenterZ - e.z, WORLD.toiletCenterX - e.x) * 180) / Math.PI;
+    const exactYawDeg =
+      (Math.atan2(WORLD.toiletCenterZ - e.z, WORLD.toiletCenterX - e.x) * 180) / Math.PI;
+    // Base natural isometric facing from ideal lower-left stance + gentle 35% assist
+    // (reduces center magnetism so drifting too low/high genuinely misses right/lower-right)
+    const baseIsoYawDeg = -15.6;
+    return baseIsoYawDeg + (exactYawDeg - baseIsoYawDeg) * 0.35;
   }
 
   private getEmitterWorldPos(): { x: number; y: number; z: number } {
@@ -3168,33 +3365,53 @@ export class GameEngine {
       }
     }
 
-    // 2. Active particle stream (capsule segments for continuous golden flow)
-    const isDarkUrine = this.level.env.diseases.includes('DEHYDRATION');
-    const mainStreamColor = isDarkUrine ? 0xd99b00 : PALETTE.goldenStream;
+    // 2. Active particle stream (planet-differentiated visuals)
+    const env = this.level.env;
+    const isDarkUrine = env.diseases.includes('DEHYDRATION');
+    const isLowGravity = env.gravityG <= 0.25;
+    const isMars = env.gravityG > 0.25 && env.gravityG < 0.6;
+    const isHeavyGravity = env.gravityG >= 1.8;
+    const mainStreamColor = isDarkUrine
+      ? 0xd99b00
+      : isMars
+      ? 0xffb703
+      : PALETTE.goldenStream;
+
     for (const p of this.pool.pool) {
       if (!p.active) continue;
       const prev = this.proj(p.prevX, p.prevY, p.prevZ);
       const curr = this.proj(p.x, p.y, p.z);
       const rad = p.radius * s;
 
-      // Dark subtle outline / specular capsule
-      g.moveTo(prev.sx, prev.sy)
-        .lineTo(curr.sx, curr.sy)
-        .stroke({
-          color: p.isMainStream ? mainStreamColor : PALETTE.acidYellow,
-          width: rad * 2.1,
-          cap: 'round',
-        });
+      if (isLowGravity) {
+        // Moon / Asteroid: slow-motion luminous pearl-chain droplets
+        g.beginPath()
+          .circle(curr.sx, curr.sy, rad * 1.15)
+          .fill({ color: p.isMainStream ? mainStreamColor : PALETTE.acidYellow, alpha: 0.94 })
+          .stroke({ color: 0xffffff, width: Math.max(1.2, rad * 0.36), alpha: 0.72 });
+        g.beginPath()
+          .circle(curr.sx - rad * 0.3, curr.sy - rad * 0.3, Math.max(1.2, rad * 0.35))
+          .fill({ color: 0xffffff, alpha: 0.8 });
+      } else {
+        // Continuous golden capsule stream (denser & bolder on Jupiter)
+        g.moveTo(prev.sx, prev.sy)
+          .lineTo(curr.sx, curr.sy)
+          .stroke({
+            color: p.isMainStream ? mainStreamColor : PALETTE.acidYellow,
+            width: rad * (isHeavyGravity ? 2.45 : 2.1),
+            cap: 'round',
+          });
 
-      // White translucent highlight edge (GDD L229)
-      g.moveTo(prev.sx, prev.sy - rad * 0.35)
-        .lineTo(curr.sx, curr.sy - rad * 0.35)
-        .stroke({
-          color: 0xffffff,
-          width: Math.max(1.5, rad * 0.7),
-          alpha: 0.42,
-          cap: 'round',
-        });
+        // Specular highlight edge (warm amber glint on Mars, crisp white elsewhere)
+        g.moveTo(prev.sx, prev.sy - rad * 0.35)
+          .lineTo(curr.sx, curr.sy - rad * 0.35)
+          .stroke({
+            color: isMars ? 0xffe8cc : 0xffffff,
+            width: Math.max(1.5, rad * (isHeavyGravity ? 0.85 : 0.7)),
+            alpha: isHeavyGravity ? 0.52 : 0.42,
+            cap: 'round',
+          });
+      }
     }
 
     // 3. Splash droplets (vivid golden with crisp micro-outline)
@@ -3215,6 +3432,16 @@ export class GameEngine {
     const env = this.level.env;
     const s = this.renderScale;
 
+    // Subtle Jupiter high-gravity impact shake on world layer
+    if (this.impactShake > 0.02) {
+      const mag = this.impactShake * 3.2 * s;
+      this.worldLayer.x = (Math.random() - 0.5) * mag;
+      this.worldLayer.y = (Math.random() - 0.5) * mag;
+    } else if (this.worldLayer.x !== 0 || this.worldLayer.y !== 0) {
+      this.worldLayer.x = 0;
+      this.worldLayer.y = 0;
+    }
+
     // Electric sparks when ceiling lamp hit
     if (this.sparkFlash > 0.05) {
       const lp = this.proj(WORLD.lampX, WORLD.lampY, WORLD.lampZ);
@@ -3228,19 +3455,31 @@ export class GameEngine {
       }
     }
 
-    // Wind streaks when strong wind is present
-    if (Math.abs(env.windSpeed) >= 1.2) {
+    // Visual wind-gust ribbons whenever windSpeed is non-trivial
+    const absWind = Math.abs(env.windSpeed);
+    if (absWind >= 0.3) {
       const dir = Math.sign(env.windSpeed);
-      const count = Math.min(8, Math.round(Math.abs(env.windSpeed) * 2));
+      const count = Math.max(4, Math.min(12, Math.round(absWind * 3.2)));
+      const speed = 0.75 + absWind * 0.42;
+      const streakLen = (0.18 + Math.min(0.28, absWind * 0.07)) * dir;
+      const baseAlpha = Math.min(0.58, 0.2 + absWind * 0.11);
       for (let i = 0; i < count; i++) {
-        const phase = ((this.timeSec * 1.4 + i * 0.37) % 1);
-        const z = -0.8 + phase * 1.6 * (dir > 0 ? 1 : -1);
-        const x = 0.6 + ((i * 0.71) % 2.8);
-        const y = 0.55 + ((i * 0.53) % 1.45);
+        const phase = (this.timeSec * speed + i * 0.29) % 1;
+        // Sweep cleanly across visible room depth [-0.8, 1.0] in the actual wind direction
+        const z = dir > 0 ? -0.8 + phase * 1.8 : 1.0 - phase * 1.8;
+        const x = 0.55 + ((i * 0.67) % 2.65);
+        const y = 0.45 + ((i * 0.47) % 1.45) + Math.sin(this.timeSec * 4 + i) * 0.05;
         const a = this.proj(x, y, z);
-        const b = this.proj(x, y, z + 0.25 * dir);
-        g.moveTo(a.sx, a.sy).lineTo(b.sx, b.sy)
-          .stroke({ color: 0xffffff, width: 2 * s, alpha: 0.4 });
+        const b = this.proj(x, y, z + streakLen);
+        const fade = Math.sin(phase * Math.PI);
+        g.moveTo(a.sx, a.sy)
+          .lineTo(b.sx, b.sy)
+          .stroke({
+            color: 0xffffff,
+            width: (1.6 + Math.min(1.6, absWind * 0.35)) * s,
+            alpha: baseAlpha * fade,
+            cap: 'round',
+          });
       }
     }
 
