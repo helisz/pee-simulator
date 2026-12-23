@@ -157,21 +157,21 @@ export function StartOverlay({
               </button>
             </div>
 
-            <div className="modal-landscape-grid grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-2 gap-3">
               <button
                 type="button"
                 onClick={() => {
                   setMenuOpen(false);
                   onOpenInputModal();
                 }}
-                className="btn-paper flex items-center gap-2 bg-[#FFFDF7] px-3 py-2.5 text-left text-xs font-black text-[#2B3A42] hover:bg-[#F4F1E6]"
+                className="btn-paper flex h-11 w-full items-center justify-center gap-2 bg-[#FFFDF7] px-3 text-sm font-black text-[#2B3A42] hover:bg-[#F4F1E6]"
               >
                 {inputMode === 'touch' ? (
                   <Smartphone className="h-4 w-4 shrink-0" />
                 ) : (
                   <Keyboard className="h-4 w-4 shrink-0" />
                 )}
-                <span>操作方式说明</span>
+                <span>操作说明</span>
               </button>
 
               <button
@@ -180,16 +180,16 @@ export function StartOverlay({
                   setMenuOpen(false);
                   onOpenLeaderboard();
                 }}
-                className="btn-paper flex items-center gap-2 bg-[#FFFDF7] px-3 py-2.5 text-left text-xs font-black text-[#2B3A42] hover:bg-[#F4F1E6]"
+                className="btn-paper flex h-11 w-full items-center justify-center gap-2 bg-[#FFFDF7] px-3 text-sm font-black text-[#2B3A42] hover:bg-[#F4F1E6]"
               >
                 <Trophy className="h-4 w-4 shrink-0" />
-                <span>历史快照榜单</span>
+                <span>历史榜单</span>
               </button>
 
               <button
                 type="button"
                 onClick={onToggleMute}
-                className="btn-paper flex items-center gap-2 bg-[#FFFDF7] px-3 py-2.5 text-left text-xs font-black text-[#2B3A42] hover:bg-[#F4F1E6]"
+                className="btn-paper flex h-11 w-full items-center justify-center gap-2 bg-[#FFFDF7] px-3 text-sm font-black text-[#2B3A42] hover:bg-[#F4F1E6]"
               >
                 {muted ? (
                   <VolumeX className="h-4 w-4 shrink-0 text-[#FF5E3A]" />
@@ -203,7 +203,7 @@ export function StartOverlay({
                 id="btn-home-music"
                 type="button"
                 onClick={onToggleMusic}
-                className="btn-paper flex items-center gap-2 bg-[#FFFDF7] px-3 py-2.5 text-left text-xs font-black text-[#2B3A42] hover:bg-[#F4F1E6]"
+                className="btn-paper flex h-11 w-full items-center justify-center gap-2 bg-[#FFFDF7] px-3 text-sm font-black text-[#2B3A42] hover:bg-[#F4F1E6]"
               >
                 {musicMuted ? (
                   <Music className="h-4 w-4 shrink-0 text-[#FF5E3A]" />
@@ -215,12 +215,10 @@ export function StartOverlay({
 
               <div
                 aria-disabled="true"
-                className="flex cursor-not-allowed items-center justify-between border-2 border-[#2B3A42]/35 bg-[#F4F1E6] px-3 py-2.5 text-left text-xs font-black text-[#64748B] opacity-80"
+                className="col-span-2 flex h-11 w-full cursor-not-allowed items-center justify-center gap-2 border-2 border-[#2B3A42]/35 bg-[#F4F1E6] px-3 text-sm font-black text-[#64748B] opacity-80"
               >
-                <span className="inline-flex items-center gap-2">
-                  <ShoppingBag className="h-4 w-4 shrink-0" />
-                  积分商店
-                </span>
+                <ShoppingBag className="h-4 w-4 shrink-0" />
+                <span>积分商店</span>
                 <span className="border border-[#2B3A42]/30 bg-white px-1.5 py-0.5 text-xs">
                   即将到来
                 </span>
@@ -231,7 +229,7 @@ export function StartOverlay({
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={() => setMenuOpen(false)}
-                className="btn-paper flex items-center gap-2 bg-[#FFFDF7] px-3 py-2.5 text-left text-xs font-black text-[#2B3A42] hover:bg-[#FFD43B]/40 sm:col-span-2 sm:justify-center"
+                className="btn-paper col-span-2 flex h-11 w-full items-center justify-center gap-2 bg-[#FFFDF7] px-3 text-sm font-black text-[#2B3A42] hover:bg-[#FFD43B]/40"
               >
                 <Github className="h-4 w-4 shrink-0" />
                 <span>GitHub 仓库</span>
