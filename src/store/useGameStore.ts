@@ -74,7 +74,7 @@ export const initialHudSnapshot: HudSnapshot = {
     ceilingHits: 0,
   },
   muted: false,
-  musicMuted: false,
+  musicMuted: true,
 };
 
 interface GameStore {

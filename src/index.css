@@ -204,6 +204,15 @@
   animation: scoreBump 0.28s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+@keyframes screenFadeIn {
+  0% { opacity: 0; }
+  100% { opacity: 1; }
+}
+
+.animate-screen-fade {
+  animation: screenFadeIn 0.3s ease-out both;
+}
+
 /* Mobile landscape compact 2-column modal rules (keeps desktop spacious) */
 .modal-sheet-fit {
   touch-action: pan-y;

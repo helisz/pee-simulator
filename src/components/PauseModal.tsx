@@ -78,60 +78,57 @@ export function PauseModal({
           </div>
         </div>
 
-        {/* Primary Resume & Restart */}
+        {/* Unified Equal-Size Actions Grid */}
         <div className="grid grid-cols-2 gap-3">
           <button
             id="btn-pause-resume"
             type="button"
             onClick={onResume}
-            className="btn-paper flex items-center justify-center gap-2 bg-[#FFD43B] py-2.5 text-sm font-black text-[#2B3A42] hover:bg-[#FFE066]"
+            className="btn-paper flex h-11 w-full items-center justify-center gap-2 bg-[#FFD43B] px-3 text-sm font-black text-[#2B3A42] hover:bg-[#FFE066]"
           >
-            <Play className="h-4 w-4 fill-[#2B3A42]" />
-            继续游戏
+            <Play className="h-4 w-4 shrink-0 fill-[#2B3A42]" />
+            <span>继续游戏</span>
           </button>
 
           <button
             id="btn-pause-restart"
             type="button"
             onClick={onRestart}
-            className="btn-paper flex items-center justify-center gap-2 bg-[#FFFDF7] py-2.5 text-sm font-black text-[#2B3A42] hover:bg-[#F4F1E6]"
+            className="btn-paper flex h-11 w-full items-center justify-center gap-2 bg-[#FFFDF7] px-3 text-sm font-black text-[#2B3A42] hover:bg-[#F4F1E6]"
           >
-            <RotateCcw className="h-4 w-4" />
-            重新开始本关
+            <RotateCcw className="h-4 w-4 shrink-0" />
+            <span>重新开始</span>
           </button>
-        </div>
 
-        {/* Menu Actions Grid (clean 2x2 without Shop / GitHub) */}
-        <div className="modal-landscape-grid grid grid-cols-2 gap-3">
           <button
             id="btn-pause-input-mode"
             type="button"
             onClick={onOpenInputModal}
-            className="btn-paper flex items-center gap-2 bg-[#FFFDF7] px-3 py-2.5 text-left text-xs font-black text-[#2B3A42] hover:bg-[#F4F1E6]"
+            className="btn-paper flex h-11 w-full items-center justify-center gap-2 bg-[#FFFDF7] px-3 text-sm font-black text-[#2B3A42] hover:bg-[#F4F1E6]"
           >
             {inputMode === 'touch' ? (
               <Smartphone className="h-4 w-4 shrink-0" />
             ) : (
               <Keyboard className="h-4 w-4 shrink-0" />
             )}
-            <span>操作方式说明</span>
+            <span>操作说明</span>
           </button>
 
           <button
             id="btn-pause-leaderboard"
             type="button"
             onClick={onOpenLeaderboard}
-            className="btn-paper flex items-center gap-2 bg-[#FFFDF7] px-3 py-2.5 text-left text-xs font-black text-[#2B3A42] hover:bg-[#F4F1E6]"
+            className="btn-paper flex h-11 w-full items-center justify-center gap-2 bg-[#FFFDF7] px-3 text-sm font-black text-[#2B3A42] hover:bg-[#F4F1E6]"
           >
             <Trophy className="h-4 w-4 shrink-0" />
-            <span>历史快照榜单</span>
+            <span>历史榜单</span>
           </button>
 
           <button
             id="btn-pause-mute"
             type="button"
             onClick={onToggleMute}
-            className="btn-paper flex items-center gap-2 bg-[#FFFDF7] px-3 py-2.5 text-left text-xs font-black text-[#2B3A42] hover:bg-[#F4F1E6]"
+            className="btn-paper flex h-11 w-full items-center justify-center gap-2 bg-[#FFFDF7] px-3 text-sm font-black text-[#2B3A42] hover:bg-[#F4F1E6]"
           >
             {muted ? (
               <VolumeX className="h-4 w-4 shrink-0 text-[#FF5E3A]" />
@@ -145,7 +142,7 @@ export function PauseModal({
             id="btn-pause-music"
             type="button"
             onClick={onToggleMusic}
-            className="btn-paper flex items-center gap-2 bg-[#FFFDF7] px-3 py-2.5 text-left text-xs font-black text-[#2B3A42] hover:bg-[#F4F1E6]"
+            className="btn-paper flex h-11 w-full items-center justify-center gap-2 bg-[#FFFDF7] px-3 text-sm font-black text-[#2B3A42] hover:bg-[#F4F1E6]"
           >
             {musicMuted ? (
               <Music className="h-4 w-4 shrink-0 text-[#FF5E3A]" />
@@ -159,7 +156,7 @@ export function PauseModal({
             id="btn-pause-home"
             type="button"
             onClick={onReturnHome}
-            className="btn-paper col-span-2 flex items-center justify-center gap-2 bg-[#FFF5F5] px-3 py-2.5 text-left text-xs font-black text-[#C92A2A] hover:bg-[#FFE3E3]"
+            className="btn-paper col-span-2 flex h-11 w-full items-center justify-center gap-2 bg-[#FFF5F5] px-3 text-sm font-black text-[#C92A2A] hover:bg-[#FFE3E3]"
           >
             <Home className="h-4 w-4 shrink-0" />
             <span>返回主界面</span>

@@ -8,7 +8,7 @@ export class SoundEngine {
   private ctx: AudioContext | null = null;
   private noiseBuffer: AudioBuffer | null = null;
   private muted = false;
-  private musicMuted = false;
+  private musicMuted = true;
   private unlocked = false;
   private music: HTMLAudioElement | null = null;
   private lastWaterAt = 0;

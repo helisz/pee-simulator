@@ -103,6 +103,29 @@ export function App() {
 
   const isInActiveRound = hud.phase === 'aiming' || hud.phase === 'playing';
   const isPauseVisible = paused && isInActiveRound;
+
+  // Lightweight 0.3s transition + click lockout on screen jumps to avoid accidental taps
+  const viewKey = showGenderSelect
+    ? 'gender'
+    : hud.phase === 'title'
+    ? 'title'
+    : hud.phase === 'aiming' && showBriefing
+    ? 'briefing'
+    : hud.phase === 'gameover' || hud.phase === 'cleared'
+    ? 'result'
+    : 'gameplay';
+  const [transitionLocked, setTransitionLocked] = useState(false);
+  const prevViewKeyRef = useRef(viewKey);
+
+  useEffect(() => {
+    if (prevViewKeyRef.current !== viewKey) {
+      prevViewKeyRef.current = viewKey;
+      setTransitionLocked(true);
+      const timer = window.setTimeout(() => setTransitionLocked(false), 300);
+      return () => window.clearTimeout(timer);
+    }
+  }, [viewKey]);
+
   const isPrepFuseActive =
     hud.phase === 'aiming' &&
     !showBriefing &&
@@ -131,6 +154,14 @@ export function App() {
       <div ref={containerRef} className="absolute inset-0 h-full w-full" />
 
       {/* Top HUD (hidden on Home / Gender / Briefing / Loading screens) */}
+      {transitionLocked && (
+        <div
+          key={viewKey}
+          aria-hidden
+          className="fixed inset-0 z-[70] bg-[#E4F1EC]/35 backdrop-blur-[1px]"
+          style={{ animation: 'screenFadeIn 0.3s ease-out reverse both' }}
+        />
+      )}
       {hud.phase !== 'title' && !showBriefing && !showGenderSelect && !waitingToEnter && (
         <HUD
           hud={hud}
@@ -332,14 +363,10 @@ export function App() {
               <div className="flex items-center justify-between text-xs font-black text-[#435763] tabular-nums">
                 <span className="inline-flex items-center gap-1.5">
                   <Loader2 className="h-3.5 w-3.5 animate-spin text-[#D97706]" />
-                  {allImagesReady ? '准备就绪!' : '正在装载素材...'}
+                  载入中
                 </span>
                 <span>{bootPct}%</span>
               </div>
-            </div>
-
-            <div className="text-xs font-bold text-[#64748B]">
-              {loadedAssets} / {totalAssets} 张贴图已加载
             </div>
           </div>
         </div>

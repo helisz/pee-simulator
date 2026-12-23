@@ -146,33 +146,19 @@ function ProgressSplashTip({
       className={`pointer-events-none absolute top-1/2 z-20 h-0 w-0 transition-[left] duration-75 ${scaleClass}`}
       style={{ left: `${pct}%` }}
     >
-      {/* Glowing Splash Crown centered dead-on (0, 0) */}
-      <svg
-        viewBox="0 0 44 48"
-        className={`absolute left-0 top-0 h-11 w-10 drop-shadow-[0_0_6px_rgba(255,212,59,0.9)] ${
-          draining ? 'animate-splash-crown' : ''
+      {/* Subtle leading bubble core */}
+      <span
+        className={`absolute -left-2 -top-2 h-4 w-4 rounded-full border-2 border-[#2B3A42] bg-[#FFE800] shadow-[0_0_8px_rgba(255,212,59,0.85)] ${
+          draining ? 'animate-pulse' : 'opacity-80'
         }`}
-        style={!draining ? { transform: 'translate(-50%, -50%)' } : undefined}
-      >
-        <path
-          d="M16 4 C22 10, 26 6, 32 2 C30 12, 37 14, 42 18 C34 22, 38 27, 42 32 C34 33, 30 38, 32 45 C25 40, 20 42, 16 46 C15 36, 10 34, 12 24 C10 15, 15 12, 16 4 Z"
-          fill="#FFE800"
-          stroke="#2B3A42"
-          strokeWidth="2.4"
-          strokeLinejoin="round"
-        />
-        <path
-          d="M18 11 C22 15, 26 12, 30 10 C27 17, 33 19, 36 23 C30 25, 32 30, 34 34 C28 33, 24 35, 21 38 C20 30, 17 28, 18 22 C17 17, 18 14, 18 11 Z"
-          fill="#FFF9DB"
-        />
-      </svg>
+      />
 
-      {/* Flying Splash Droplets originating from (0, 0) */}
+      {/* Flying Splash Bubbles originating from (0, 0) */}
       {draining && (
         <div className="absolute left-0 top-0">
           <span className="splash-drop-1 absolute -left-1.5 -top-1.5 h-3 w-3 rounded-full border-2 border-[#2B3A42] bg-[#FFE800]" />
           <span className="splash-drop-2 absolute -left-1 -top-1 h-2.5 w-2.5 rounded-full border-[1.5px] border-[#2B3A42] bg-[#FFF3BF]" />
-          <span className="splash-drop-3 absolute -left-1 -top-1.5 h-3.5 w-2.5 rounded-full border-2 border-[#2B3A42] bg-[#FFD43B]" />
+          <span className="splash-drop-3 absolute -left-1 -top-1.5 h-3.5 w-3.5 rounded-full border-2 border-[#2B3A42] bg-[#FFD43B]" />
           <span className="splash-drop-4 absolute -left-1 -top-1 h-2.5 w-2.5 rounded-full border-[1.5px] border-[#2B3A42] bg-[#FFE800]" />
           <span className="splash-drop-5 absolute -left-1.5 -top-1 h-2.5 w-2.5 rounded-full border-[1.5px] border-[#2B3A42] bg-[#FFF9DB]" />
           <span className="splash-drop-6 absolute -left-1.5 -top-1.5 h-2 w-2 rounded-full border-[1.5px] border-[#2B3A42] bg-[#FFE800]" />

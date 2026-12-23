@@ -268,7 +268,7 @@ export function StartOverlay({
       </div>
 
       {/* Bottom Action Area: Row 1 = Start (Yellow), Row 2 = Controls + Leaderboard (White) */}
-      <div className="relative z-10 mx-auto flex w-full max-w-md flex-col gap-3 pb-1">
+      <div className="relative z-10 mx-auto flex w-full max-w-md flex-col gap-3 pb-[max(1.75rem,env(safe-area-inset-bottom))] sm:pb-10">
         <div
           id="app-version-info"
           className="text-center text-[10px] font-semibold tracking-wide text-[#435763]/80 sm:text-xs"
