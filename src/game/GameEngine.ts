@@ -1,4 +1,4 @@
-import { Application, Container, Graphics, Sprite, Text, TextStyle } from 'pixi.js';
+import { Application, Container, Graphics, Sprite, Text, TextStyle, type Filter, type Texture } from 'pixi.js';
 import type {
   DiseaseId,
   FloorDecal,
@@ -31,7 +31,16 @@ import {
   SplashPool,
   stepPhysics,
   stepSplashes,
+  type UrineParticle,
 } from './physics';
+import {
+  buildStreamRibbons,
+  createMetaballPuddleFilter,
+  createSoftBlobTexture,
+  getOrganicBlobPoints,
+  getSatelliteOffsets,
+  getTeardropPoints,
+} from './fluidFx';
 import { soundEngine } from './audio';
 import { createStarterLevel, generateLevel } from './random';
 import { computeGoldenPoints } from './storage';
@@ -72,6 +81,10 @@ export class GameEngine {
   private ghostLayer = new Container();
   private ghostSprite = new Sprite();
   private ghostMaskGraphics = new Graphics();
+  private puddleMetaballLayer = new Container();
+  private puddleSprites = new Map<string, Sprite>();
+  private puddleBlobTexture: Texture | null = null;
+  private metaballFilter: Filter | null = null;
   private decalGraphics = new Graphics();
   private iceDecalLayer = new Container();
   private iceSprites = new Map<number, Sprite>();
@@ -267,11 +280,17 @@ export class GameEngine {
       this.ghostSprite.visible = false;
       this.ghostLayer.addChild(this.ghostSprite);
       this.ghostLayer.mask = this.ghostMaskGraphics;
+      this.puddleBlobTexture = createSoftBlobTexture();
+      this.metaballFilter = createMetaballPuddleFilter();
+      if (this.metaballFilter) {
+        this.puddleMetaballLayer.filters = [this.metaballFilter];
+      }
       this.worldLayer.addChild(
         this.bgSprite,
         this.bgGraphics,
         this.ghostMaskGraphics,
         this.ghostLayer,
+        this.puddleMetaballLayer,
         this.decalGraphics,
         this.iceDecalLayer,
         this.toiletBackGraphics,
@@ -653,6 +672,11 @@ export class GameEngine {
       sp.destroy();
     }
     this.iceSprites.clear();
+    for (const sp of this.puddleSprites.values()) {
+      this.puddleMetaballLayer.removeChild(sp);
+      sp.destroy();
+    }
+    this.puddleSprites.clear();
     for (const lbl of this.floatingLabels) {
       this.floatLayer.removeChild(lbl.text);
       lbl.text.destroy();
@@ -2059,13 +2083,52 @@ export class GameEngine {
           ry * 2.25
         );
       } else {
+        const poly = getOrganicBlobPoints(pt.sx, pt.sy, rx, ry, d.id, 18);
         ctx.beginPath();
-        ctx.ellipse(pt.sx, pt.sy, rx, ry, 0, 0, Math.PI * 2);
-        ctx.fillStyle = d.state === 'ice' ? '#eef9ff' : 'rgba(255, 212, 59, 0.72)';
+        ctx.moveTo(poly[0], poly[1]);
+        for (let i = 2; i < poly.length; i += 2) {
+          ctx.lineTo(poly[i], poly[i + 1]);
+        }
+        ctx.closePath();
+        ctx.fillStyle = d.state === 'ice' ? '#eef9ff' : 'rgba(255, 212, 59, 0.78)';
         ctx.fill();
-        ctx.strokeStyle = d.state === 'ice' ? '#a5d8ff' : '#f0b400';
-        ctx.lineWidth = 2 * s;
+        ctx.strokeStyle = d.state === 'ice' ? '#a5d8ff' : '#c28000';
+        ctx.lineWidth = 1.8 * s;
+        ctx.lineJoin = 'round';
         ctx.stroke();
+
+        if (d.state !== 'ice') {
+          for (const sat of getSatelliteOffsets(d.id)) {
+            ctx.beginPath();
+            ctx.ellipse(
+              pt.sx + sat.ox * rx,
+              pt.sy + sat.oy * ry,
+              rx * sat.rScale,
+              ry * sat.rScale,
+              0,
+              0,
+              Math.PI * 2
+            );
+            ctx.fillStyle = 'rgba(255, 212, 59, 0.74)';
+            ctx.fill();
+            ctx.strokeStyle = '#c28000';
+            ctx.lineWidth = 1.2 * s;
+            ctx.stroke();
+          }
+          // Glossy wet crescent
+          ctx.beginPath();
+          ctx.moveTo(pt.sx - rx * 0.42, pt.sy - ry * 0.22);
+          ctx.quadraticCurveTo(
+            pt.sx - rx * 0.08,
+            pt.sy - ry * 0.56,
+            pt.sx + rx * 0.32,
+            pt.sy - ry * 0.26
+          );
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.48)';
+          ctx.lineWidth = Math.max(1.4, 2.0 * s);
+          ctx.lineCap = 'round';
+          ctx.stroke();
+        }
       }
     }
 
@@ -2289,32 +2352,55 @@ export class GameEngine {
       ctx.fill();
     }
 
-    // Stream particles
-    ctx.lineCap = 'round';
+    // Stream fluid ribbons (continuous tapered arc in Canvas2D fallback)
+    const drawPoly2D = (poly: number[], fill: string, stroke?: string, lw = 1) => {
+      if (poly.length < 6) return;
+      ctx.beginPath();
+      ctx.moveTo(poly[0], poly[1]);
+      for (let i = 2; i < poly.length; i += 2) {
+        ctx.lineTo(poly[i], poly[i + 1]);
+      }
+      ctx.closePath();
+      ctx.fillStyle = fill;
+      ctx.fill();
+      if (stroke) {
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = lw;
+        ctx.lineJoin = 'round';
+        ctx.stroke();
+      }
+    };
+    const fbMain: UrineParticle[] = [];
+    const fbSec: UrineParticle[] = [];
     for (const p of this.pool.pool) {
       if (!p.active) continue;
-      const a = this.proj(p.prevX, p.prevY, p.prevZ);
-      const b = this.proj(p.x, p.y, p.z);
-      ctx.beginPath();
-      ctx.moveTo(a.sx, a.sy);
-      ctx.lineTo(b.sx, b.sy);
-      ctx.strokeStyle = p.isMainStream ? '#ffd43b' : '#ffe800';
-      ctx.lineWidth = p.radius * 2 * s;
-      ctx.stroke();
+      if (p.isMainStream) fbMain.push(p);
+      else fbSec.push(p);
+    }
+    const projFb = (x: number, y: number, z: number) => this.proj(x, y, z);
+    for (const [list, col, wm] of [
+      [fbSec, '#ffe800', 0.85],
+      [fbMain, '#ffd43b', 1.08],
+    ] as const) {
+      const rbs = buildStreamRibbons(list, projFb, s, wm);
+      for (const rb of rbs) {
+        drawPoly2D(rb.outlinePoly, 'rgba(194, 128, 0, 0.82)');
+        drawPoly2D(rb.bodyPoly, col);
+        drawPoly2D(rb.highlightPoly, 'rgba(255, 255, 255, 0.45)');
+      }
     }
 
-    // Vivid splash droplets in Canvas2D fallback
+    // Velocity-aligned teardrop splash droplets in Canvas2D fallback
+    const ppmFb = WORLD.pixelsPerMeter * s;
+    const shiftXFb = WORLD.depthShiftX * s;
     for (const sp of this.splashes.pool) {
       if (!sp.active) continue;
       const pt = this.proj(sp.x, sp.y, sp.z);
+      const svx = sp.vx * ppmFb + sp.vz * shiftXFb;
+      const svy = -sp.vy * ppmFb + sp.vz * ppmFb * WORLD.depthTilt;
       const alpha = Math.max(0, 1 - sp.age / sp.maxAge);
-      ctx.beginPath();
-      ctx.arc(pt.sx, pt.sy, sp.size * s, 0, Math.PI * 2);
-      ctx.fillStyle = `rgba(255, 224, 59, ${alpha})`;
-      ctx.fill();
-      ctx.strokeStyle = `rgba(43, 58, 66, ${alpha * 0.45})`;
-      ctx.lineWidth = 1.2 * s;
-      ctx.stroke();
+      const poly = getTeardropPoints(pt.sx, pt.sy, svx, svy, sp.size * s * (0.65 + 0.35 * alpha));
+      drawPoly2D(poly, `rgba(255, 224, 59, ${alpha})`, `rgba(43, 58, 66, ${alpha * 0.42})`, 1.15 * s);
     }
   }
 
@@ -2792,6 +2878,33 @@ export class GameEngine {
     g.clear();
     const s = this.renderScale;
     const activeIceIds = new Set<number>();
+    const activePuddleKeys = new Set<string>();
+    const useMetaball = Boolean(this.metaballFilter && this.puddleBlobTexture);
+
+    const ensureBlobSprite = (
+      key: string,
+      cx: number,
+      cy: number,
+      rx: number,
+      ry: number,
+      alpha: number
+    ) => {
+      activePuddleKeys.add(key);
+      let sp = this.puddleSprites.get(key);
+      if (!sp && this.puddleBlobTexture) {
+        sp = new Sprite(this.puddleBlobTexture);
+        sp.anchor.set(0.5, 0.5);
+        this.puddleMetaballLayer.addChild(sp);
+        this.puddleSprites.set(key, sp);
+      }
+      if (sp) {
+        sp.x = cx;
+        sp.y = cy;
+        sp.width = rx * 2.55;
+        sp.height = ry * 2.55;
+        sp.alpha = alpha;
+      }
+    };
 
     for (const d of this.decals) {
       const pt = this.proj(d.x, 0, d.z);
@@ -2812,34 +2925,94 @@ export class GameEngine {
         sp.width = rx * 2.25;
         sp.height = ry * 2.25;
       } else if (d.state === 'ice') {
-        g.beginPath()
-          .ellipse(pt.sx, pt.sy, rx * 1.06, ry * 1.06)
+        const icePoly = getOrganicBlobPoints(pt.sx, pt.sy, rx * 1.06, ry * 1.06, d.id, 18);
+        g.poly(icePoly)
           .fill({ color: PALETTE.iceWhite, alpha: 0.94 })
-          .stroke({ color: PALETTE.iceRim, width: 2.5 * s });
-        g.beginPath()
-          .moveTo(pt.sx - rx * 0.45, pt.sy + ry * 0.2)
+          .stroke({ color: PALETTE.iceRim, width: 2.5 * s, join: 'round' });
+        g.moveTo(pt.sx - rx * 0.45, pt.sy + ry * 0.2)
           .lineTo(pt.sx + rx * 0.15, pt.sy - ry * 0.45)
-          .stroke({ color: 0xffffff, width: 3.5 * s, alpha: 0.95 });
+          .stroke({ color: 0xffffff, width: 3.5 * s, alpha: 0.95, cap: 'round' });
       } else {
         const freezeAlpha = d.freezeProgress;
-        g.beginPath()
-          .ellipse(pt.sx, pt.sy, rx, ry)
-          .fill({ color: PALETTE.goldenStream, alpha: 0.68 - freezeAlpha * 0.3 })
-          .stroke({ color: PALETTE.goldenDeep, width: 1.5 * s, alpha: 0.7 });
+        const liquidAlpha = Math.max(0.25, 1 - freezeAlpha * 0.65);
+        const sats = getSatelliteOffsets(d.id);
+
+        if (useMetaball) {
+          // Stamp soft radial density blobs into the Metaball layer so nearby puddles seamlessly fuse!
+          ensureBlobSprite(`m-${d.id}`, pt.sx, pt.sy, rx, ry, liquidAlpha);
+          for (let i = 0; i < sats.length; i++) {
+            const sat = sats[i];
+            ensureBlobSprite(
+              `s-${d.id}-${i}`,
+              pt.sx + sat.ox * rx,
+              pt.sy + sat.oy * ry,
+              rx * Math.max(0.32, sat.rScale * 1.6),
+              ry * Math.max(0.32, sat.rScale * 1.6),
+              liquidAlpha * 0.92
+            );
+          }
+        } else {
+          // Organic polar-harmonic polygon fallback
+          const poly = getOrganicBlobPoints(pt.sx, pt.sy, rx, ry, d.id, 20);
+          g.poly(poly)
+            .fill({ color: PALETTE.goldenStream, alpha: 0.72 - freezeAlpha * 0.3 })
+            .stroke({ color: PALETTE.goldenDeep, width: 1.6 * s, alpha: 0.72, join: 'round' });
+          for (const sat of sats) {
+            g.ellipse(
+              pt.sx + sat.ox * rx,
+              pt.sy + sat.oy * ry,
+              rx * sat.rScale,
+              ry * sat.rScale
+            )
+              .fill({ color: PALETTE.goldenStream, alpha: 0.68 - freezeAlpha * 0.28 })
+              .stroke({ color: PALETTE.goldenDeep, width: 1.2 * s, alpha: 0.65 });
+          }
+        }
+
+        // Crisp glossy wet reflection crescent on each puddle
+        g.moveTo(pt.sx - rx * 0.42, pt.sy - ry * 0.22)
+          .quadraticCurveTo(
+            pt.sx - rx * 0.08,
+            pt.sy - ry * 0.56,
+            pt.sx + rx * 0.32,
+            pt.sy - ry * 0.26
+          )
+          .stroke({
+            color: 0xffffff,
+            width: Math.max(1.4, 2.2 * s),
+            alpha: 0.48 * liquidAlpha,
+            cap: 'round',
+          });
+
         if (freezeAlpha > 0.05) {
-          g.beginPath()
-            .ellipse(pt.sx, pt.sy, rx * freezeAlpha, ry * freezeAlpha)
-            .fill({ color: PALETTE.iceWhite, alpha: 0.6 });
+          const fPoly = getOrganicBlobPoints(
+            pt.sx,
+            pt.sy,
+            rx * freezeAlpha,
+            ry * freezeAlpha,
+            d.id + 17,
+            16
+          );
+          g.poly(fPoly).fill({ color: PALETTE.iceWhite, alpha: 0.62 });
         }
       }
     }
 
-    // Remove unused ice sprites if any
+    // Remove unused ice sprites
     for (const [id, sp] of this.iceSprites.entries()) {
       if (!activeIceIds.has(id)) {
         this.iceDecalLayer.removeChild(sp);
         sp.destroy();
         this.iceSprites.delete(id);
+      }
+    }
+
+    // Remove unused Metaball puddle sprites
+    for (const [key, sp] of this.puddleSprites.entries()) {
+      if (!activePuddleKeys.has(key)) {
+        this.puddleMetaballLayer.removeChild(sp);
+        sp.destroy();
+        this.puddleSprites.delete(key);
       }
     }
   }
@@ -3490,7 +3663,7 @@ export class GameEngine {
       }
     }
 
-    // 2. Active particle stream (planet-differentiated visuals)
+    // 2. Active fluid stream (continuous tapered comic ribbon + specular band)
     const env = this.level.env;
     const isDarkUrine = env.diseases.includes('DEHYDRATION');
     const isLowGravity = env.gravityG <= 0.25;
@@ -3501,15 +3674,30 @@ export class GameEngine {
       : isMars
       ? 0xffb703
       : PALETTE.goldenStream;
+    const outlineColor = isDarkUrine ? 0x8a5a00 : 0xc28000;
+    const highlightColor = isMars ? 0xffe8cc : 0xffffff;
+    const widthMult = isHeavyGravity ? 1.24 : 1.08;
 
+    const mainParticles: UrineParticle[] = [];
+    const secParticles: UrineParticle[] = [];
     for (const p of this.pool.pool) {
       if (!p.active) continue;
-      const prev = this.proj(p.prevX, p.prevY, p.prevZ);
-      const curr = this.proj(p.x, p.y, p.z);
-      const rad = p.radius * s;
+      if (p.isMainStream) mainParticles.push(p);
+      else secParticles.push(p);
+    }
 
-      if (isLowGravity) {
-        // Moon / Asteroid: slow-motion luminous pearl-chain droplets
+    const projFn = (x: number, y: number, z: number) => this.proj(x, y, z);
+
+    if (isLowGravity) {
+      // Moon / Asteroid: slow-motion luminous pearl-chain droplets with delicate connecting shimmer
+      const lowRibbons = buildStreamRibbons(mainParticles, projFn, s, 0.42);
+      for (const rb of lowRibbons) {
+        g.poly(rb.bodyPoly).fill({ color: highlightColor, alpha: 0.24 });
+      }
+      for (const p of this.pool.pool) {
+        if (!p.active) continue;
+        const curr = this.proj(p.x, p.y, p.z);
+        const rad = p.radius * s;
         g.beginPath()
           .circle(curr.sx, curr.sy, rad * 1.15)
           .fill({ color: p.isMainStream ? mainStreamColor : PALETTE.acidYellow, alpha: 0.94 })
@@ -3517,37 +3705,73 @@ export class GameEngine {
         g.beginPath()
           .circle(curr.sx - rad * 0.3, curr.sy - rad * 0.3, Math.max(1.2, rad * 0.35))
           .fill({ color: 0xffffff, alpha: 0.8 });
-      } else {
-        // Continuous golden capsule stream (denser & bolder on Jupiter)
-        g.moveTo(prev.sx, prev.sy)
-          .lineTo(curr.sx, curr.sy)
-          .stroke({
-            color: p.isMainStream ? mainStreamColor : PALETTE.acidYellow,
-            width: rad * (isHeavyGravity ? 2.45 : 2.1),
-            cap: 'round',
+      }
+    } else {
+      const drawRibbonList = (list: UrineParticle[], fillCol: number, wMult: number) => {
+        const ribbons = buildStreamRibbons(list, projFn, s, wMult);
+        for (const rb of ribbons) {
+          // Outer warm amber comic outline ribbon
+          g.poly(rb.outlinePoly).fill({ color: outlineColor, alpha: 0.82 });
+          g.circle(rb.headX, rb.headY, rb.headR + 1.3 * s).fill({ color: outlineColor, alpha: 0.82 });
+          g.circle(rb.tailX, rb.tailY, rb.tailR + 1.1 * s).fill({ color: outlineColor, alpha: 0.78 });
+          // Continuous tapered golden liquid body
+          g.poly(rb.bodyPoly).fill({ color: fillCol, alpha: 0.96 });
+          g.circle(rb.headX, rb.headY, rb.headR).fill({ color: fillCol, alpha: 0.96 });
+          g.circle(rb.tailX, rb.tailY, rb.tailR).fill({ color: fillCol, alpha: 0.92 });
+          // Continuous glossy highlight ribbon along upper arc edge
+          g.poly(rb.highlightPoly).fill({
+            color: highlightColor,
+            alpha: isHeavyGravity ? 0.56 : 0.46,
           });
+        }
+        // Single isolated drops (when stream breaks up during drip cutoff)
+        if (list.length === 1) {
+          const p = list[0];
+          const prev = this.proj(p.prevX, p.prevY, p.prevZ);
+          const curr = this.proj(p.x, p.y, p.z);
+          const dropPoly = getTeardropPoints(
+            curr.sx,
+            curr.sy,
+            (curr.sx - prev.sx) * 28,
+            (curr.sy - prev.sy) * 28,
+            p.radius * s * 0.95
+          );
+          g.poly(dropPoly)
+            .fill({ color: fillCol, alpha: 0.95 })
+            .stroke({ color: outlineColor, width: Math.max(1, 1.3 * s), alpha: 0.8 });
+        }
+      };
 
-        // Specular highlight edge (warm amber glint on Mars, crisp white elsewhere)
-        g.moveTo(prev.sx, prev.sy - rad * 0.35)
-          .lineTo(curr.sx, curr.sy - rad * 0.35)
-          .stroke({
-            color: isMars ? 0xffe8cc : 0xffffff,
-            width: Math.max(1.5, rad * (isHeavyGravity ? 0.85 : 0.7)),
-            alpha: isHeavyGravity ? 0.52 : 0.42,
-            cap: 'round',
-          });
+      // Draw secondary fork stream behind main stream for crisp layering
+      if (secParticles.length > 0) {
+        drawRibbonList(secParticles, PALETTE.acidYellow, widthMult * 0.82);
+      }
+      if (mainParticles.length > 0) {
+        drawRibbonList(mainParticles, mainStreamColor, widthMult);
       }
     }
 
-    // 3. Splash droplets (vivid golden with crisp micro-outline)
+    // 3. Velocity-aligned teardrop splash droplets (never stiff uniform circles)
+    const ppm = WORLD.pixelsPerMeter * s;
+    const shiftX = WORLD.depthShiftX * s;
     for (const sp of this.splashes.pool) {
       if (!sp.active) continue;
       const pt = this.proj(sp.x, sp.y, sp.z);
+      const svx = sp.vx * ppm + sp.vz * shiftX;
+      const svy = -sp.vy * ppm + sp.vz * ppm * WORLD.depthTilt;
       const alpha = Math.max(0, 1 - sp.age / sp.maxAge);
-      g.beginPath()
-        .circle(pt.sx, pt.sy, sp.size * s)
+      const dropR = sp.size * s * (0.65 + 0.35 * alpha);
+      const dropPoly = getTeardropPoints(pt.sx, pt.sy, svx, svy, dropR);
+      g.poly(dropPoly)
         .fill({ color: sp.color, alpha })
-        .stroke({ color: PALETTE.navyDenim, width: 1.2 * s, alpha: alpha * 0.42 });
+        .stroke({ color: PALETTE.navyDenim, width: 1.15 * s, alpha: alpha * 0.42, join: 'round' });
+      // Tiny white specular glint on larger drops
+      if (dropR >= 2.8 * s) {
+        g.circle(pt.sx, pt.sy - dropR * 0.22, Math.max(1, dropR * 0.28)).fill({
+          color: 0xffffff,
+          alpha: alpha * 0.72,
+        });
+      }
     }
   }
 
